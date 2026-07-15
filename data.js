@@ -1,0 +1,363 @@
+// =====================================================
+// 核心数据：职位体系、属性配置、背景加成、结局
+// =====================================================
+
+// 职位体系（从低到高）
+// 资历要求按现实节奏：22岁入职到60岁退休，约能升9-10级
+const RANKS = [
+    { id: 0, name: '科员',          minPerf: 0,  minRel: 0,  minRep: 0,  minSen: 0,  minCln: 0,  desc: '刚入职的小透明，每天的工作就是倒水、印文件、贴发票。', salary: 3000 },
+    { id: 1, name: '副科长',        minPerf: 25, minRel: 15, minRep: 15, minSen: 8,  minCln: 30, desc: '有了点权力，开始有人叫你"领导"。虽然管的就三个人。', salary: 4500 },
+    { id: 2, name: '科长',          minPerf: 40, minRel: 30, minRep: 30, minSen: 18, minCln: 40, desc: '签字笔换成了红笔，但用得最多的还是圆珠笔——批条子用。', salary: 6000 },
+    { id: 3, name: '副处长',        minPerf: 50, minRel: 40, minRep: 38, minSen: 30, minCln: 45, desc: '开始出席一些会议，并学会在会议上"适时点头"。', salary: 8000 },
+    { id: 4, name: '处长',          minPerf: 60, minRel: 50, minRep: 48, minSen: 46, minCln: 50, desc: '办公室换成了套间，门口多了一块写着名字的铭牌。', salary: 10000 },
+    { id: 5, name: '副局长',        minPerf: 65, minRel: 58, minRep: 55, minSen: 64, minCln: 55, desc: '名片开始变厚，车子开始换新，下属开始敬你三分。', salary: 13000 },
+    { id: 6, name: '局长',          minPerf: 70, minRel: 65, minRep: 62, minSen: 82, minCln: 58, desc: '签批过的文件能装满一节火车皮，但你已经懒得看了。', salary: 16000 },
+    { id: 7, name: '副市长',        minPerf: 73, minRel: 72, minRep: 68, minSen: 100, minCln: 60, desc: '开始上电视了。每次出镜前都要换三套衣服。', salary: 20000 },
+    { id: 8, name: '市长',          minPerf: 76, minRel: 78, minRep: 73, minSen: 118, minCln: 62, desc: '全市的事都得你点头，但具体啥事你也不太清楚。', salary: 25000 },
+    { id: 9, name: '副省长',        minPerf: 80, minRel: 84, minRep: 78, minSen: 134, minCln: 65, desc: '飞机坐头等舱了，但是没人告诉你头等舱的盒饭也这么难吃。', salary: 32000 },
+    { id: 10, name: '省长',         minPerf: 82, minRel: 88, minRep: 82, minSen: 150, minCln: 68, desc: '每天看 800 份报告，看完就忘。秘书比你还了解你。', salary: 40000 },
+    { id: 11, name: '副部长',       minPerf: 85, minRel: 92, minRep: 86, minSen: 164, minCln: 72, desc: '你开始出现在京城一些神秘的会议里，并学会了微笑不说话。', salary: 50000 },
+    { id: 12, name: '部长',         minPerf: 88, minRel: 94, minRep: 89, minSen: 176, minCln: 75, desc: '签字的笔是特制的，握笔的姿势也会被新闻联播拍到。', salary: 65000 },
+    { id: 13, name: '副总理',       minPerf: 90, minRel: 96, minRep: 92, minSen: 188, minCln: 78, desc: '你发现，你的一个决定能让一千万人的早餐吃什么。', salary: 80000 },
+    { id: 14, name: '总理',         minPerf: 92, minRel: 98, minRep: 95, minSen: 200, minCln: 80, desc: '你以为到这里就到顶了？天真。彩蛋在后面。', salary: 100000 },
+];
+
+// 隐藏职级（解锁条件极高）
+const SECRET_RANK = {
+    id: 15, name: '宇宙委书记',
+    minPerf: 100, minRel: 100, minRep: 100, minSen: 220, minCln: 100,
+    desc: '传说中突破了人类认知边界的终极位格。',
+    salary: 999999
+};
+
+// 背景加成
+const BACKGROUNDS = {
+    0: { name: '普通家庭', bonuses: {} },
+    1: { name: '官宦世家', bonuses: { rel: 10 } },
+    2: { name: '商贾之后', bonuses: { sen: 10, rep: 5 } },
+    3: { name: '名校博士', bonuses: { perf: 10, sen: 5 } },
+    4: { name: '烈士遗孤', bonuses: { rep: 15, cln: 5 } },
+};
+
+// 难度配置
+const DIFFICULTY = {
+    easy: {
+        statMax: 120,
+        promotionEase: 0.85,
+        eventBadMod: 0.6,
+        eventGoodMod: 1.2,
+        label: '简单'
+    },
+    normal: {
+        statMax: 100,
+        promotionEase: 1.0,
+        eventBadMod: 1.0,
+        eventGoodMod: 1.0,
+        label: '普通'
+    },
+    hard: {
+        statMax: 90,
+        promotionEase: 1.2,
+        eventBadMod: 1.3,
+        eventGoodMod: 0.8,
+        label: '困难'
+    }
+};
+
+// 时间系统
+const TIME_CFG = {
+    startAge: 22,
+    retireAge: 60,
+    turnsPerYear: 2,
+    promotionInterval: 4,   // 每4回合（2年）评估晋升
+    senPerYear: 4,          // 每年资历 +4
+    specialEventInterval: 4, // 每4回合可能触发特殊事件
+    dataMagicInterval: 4,   // 年终数据魔术每 2 年一次
+};
+
+// 隐藏数值配置
+const HIDDEN_STATS = {
+    guiltMax: 100,        // 心虚值上限
+    favorMax: 50,         // 人情代币上限
+    guiltDecayPerYear: 1, // 每年心虚值自然衰减
+    // 巡视检查触发表
+    inspectionTriggers: [
+        { turnInterval: 12, minRank: 4, label: '省级巡视' },
+        { turnInterval: 24, minRank: 8, label: '中央巡视' },
+    ],
+};
+
+// 心虚值风险等级
+function getGuiltRiskLevel(guilt) {
+    if (guilt >= 70) return { level: 'critical', label: '🔴 极度危险', chance: 0.35 };
+    if (guilt >= 50) return { level: 'high', label: '🟠 高度危险', chance: 0.20 };
+    if (guilt >= 30) return { level: 'medium', label: '🟡 中度风险', chance: 0.10 };
+    if (guilt >= 15) return { level: 'low', label: '🟢 轻度风险', chance: 0.05 };
+    return { level: 'safe', label: '⚪ 安全', chance: 0.02 };
+}
+
+// 季节名称
+const SEASONS = ['春', '夏'];
+
+// 结局类型 key
+const ENDING = {
+    CLIMB_TOP: 'climb_top',
+    GRAND_CORRUPTION: 'grand_corruption',
+    DISCIPLINED: 'disciplined',
+    RETIRED_PEACEFUL: 'retired_peaceful',
+    MEDIOCRE: 'mediocre',
+    RESIGNED: 'resigned',
+    SECRET_UNIVERSE: 'secret_universe',
+    ACCIDENT_DEATH: 'accident_death',
+    FALLEN: 'fallen',
+};
+
+// 结局文案
+const ENDING_TEXTS = {
+    [ENDING.CLIMB_TOP]: {
+        title: '登顶',
+        subtitle: '仕途巅峰，人臣极致',
+        flavor: '"欲穷千里目，更上一层楼。"\n\n——你已经站在了这片土地的云端之上。\n——在你身后的，是你用半生织就的关系网、政绩、口碑和一个"清白"的档案。\n——在你面前的，是一个国家。\n——至于那些被你踩过的人……历史不会记得他们的名字。'
+    },
+    [ENDING.GRAND_CORRUPTION]: {
+        title: '落马',
+        subtitle: '手莫伸，伸手必被捉',
+        flavor: '"千里之堤，溃于蚁穴。"\n\n——多年以后，当你在铁窗内望向同一轮明月，你是否会想起第一次签下那个名字的那个下午？\n——你以为所有人都在同一条船上。\n——直到船沉了。'
+    },
+    [ENDING.DISCIPLINED]: {
+        title: '免职',
+        subtitle: '一着不慎，满盘皆输',
+        flavor: '"站错队是要付出代价的。"\n\n——你曾经以为自己选对了边。\n——直到那一边不再需要你。\n——你被调到一个闲职部门，开始喝茶、看报、等待退休。\n——但你的故事，比大多数人都精彩。'
+    },
+    [ENDING.RETIRED_PEACEFUL]: {
+        title: '平安着陆',
+        subtitle: '见好就收，难得糊涂',
+        flavor: '"功成身退，天之道也。"\n\n——你在某个合适的时刻选择了"主动让贤"。\n——带着一笔"合规"的退休金、一套"组织安排"的房子，\n——和一本厚厚的、被反复翻阅过的相册，\n——你消失在了早市的人潮里。\n——没人再叫你"领导"，但你终于可以睡个好觉了。'
+    },
+    [ENDING.MEDIOCRE]: {
+        title: '庸碌无为',
+        subtitle: '一杯茶，一辈子',
+        flavor: '"平凡是大多数人的宿命。"\n\n——你熬过了三十八年。\n——从科员到副科，足足走了二十年。\n——最后在副处的位置上，看着年轻人一个个爬到你头上。\n——但你也没输。\n——至少，每天五点半准时下班。'
+    },
+    [ENDING.RESIGNED]: {
+        title: '下海经商',
+        subtitle: '官场失意，商海弄潮',
+        flavor: '"此处不留爷，自有留爷处。"\n\n——你终于受够了签字、开会、写报告、陪酒、陪笑、陪失眠。\n——你带着十几年攒下的人脉辞职下海。\n——三年后，你开上了以前只有老板才能开的车，\n——五年后，你上了失信被执行人名单。\n——人生嘛，起起落落落落落。'
+    },
+    [ENDING.SECRET_UNIVERSE]: {
+        title: '宇宙委书记',
+        subtitle: '你已经超越了这一切',
+        flavor: '"天下英雄出我辈，一入江湖岁月催。"\n\n——你突破了人类认知的边界，\n——成为了有史以来最年轻的、也可能是唯一的"宇宙委书记"。\n——你的名字被写进了小学课本。\n——不过那是哪里的课本，就没人知道了。\n\n恭喜你通关隐藏结局。'
+    },
+    [ENDING.ACCIDENT_DEATH]: {
+        title: '因公殉职',
+        subtitle: '鞠躬尽瘁，死而后已',
+        flavor: '"有的人死了，他还活着。"\n\n——你在一次基层调研中遭遇了意外，\n——抢救无效，因公殉职。\n——追悼会上，省里来了好几位领导。\n——你老婆哭得很伤心，单位给了八十万抚恤金。\n——你的名字会出现在明年的某个"优秀共产党员"名单里。\n——再过五年，没人会记得你。'
+    },
+    [ENDING.FALLEN]: {
+        title: '锒铛入狱',
+        subtitle: '中道崩殂，前功尽弃',
+        flavor: '"莫伸手，伸手必被捉。"\n\n——你在科级或处级的位置上没能管住自己的手，\n——纪委的人敲你家门的那天，\n——你正躲在厕所里给律师打电话。\n——判决书下来那天，\n——你老婆第一次跟你离了婚。'
+    },
+};
+
+// 关系 NPC 模板
+const CONTACT_TEMPLATES = [
+    { name: '王副局长', role: '直属上级', baseRel: 50, archetype: 'patron' },
+    { name: '李科长', role: '老同事', baseRel: 60, archetype: 'colleague' },
+    { name: '赵处', role: '分管领导', baseRel: 40, archetype: 'patron' },
+    { name: '钱总', role: '企业家', baseRel: 30, archetype: 'businessman' },
+    { name: '孙书记', role: '党委书记', baseRel: 35, archetype: 'party' },
+    { name: '周大姐', role: '办公室主任', baseRel: 55, archetype: 'colleague' },
+    { name: '吴秘书', role: '领导秘书', baseRel: 45, archetype: 'insider' },
+    { name: '郑老板', role: '工程承包商', baseRel: 25, archetype: 'businessman' },
+    { name: '陈记者', role: '媒体记者', baseRel: 40, archetype: 'media' },
+    { name: '老刘', role: '门卫大爷', baseRel: 70, archetype: 'informant' },
+];
+
+// 关键人物（"贵人"/伯乐）模板 - AI 模式下动态生成，本地模式下用此 fallback
+// 每个模板定义：出现职级、影响力等级，作为 AI 生成的"骨架"
+const MENTOR_TEMPLATES = [
+    {
+        id: 'mentor_1',
+        name: '王伯乐',  // AI 模式下会被覆盖
+        title: '你的老科长（已退休）',
+        tier: 'low',
+        appearAtRank: 1,  // 副科时出现
+        baseFavor: 60,
+        icon: '👴',
+        desc: '你刚入职时带你的老师傅，退休在家。逢年过节需要"意思意思"。虽然没什么实权，但能给你讲讲当年的人事故事。',
+        personality: '话不多但点拨到位',
+    },
+    {
+        id: 'mentor_2',
+        name: '李书记',
+        title: '县委书记',
+        tier: 'high',
+        appearAtRank: 3,  // 副处时出现
+        baseFavor: 50,
+        icon: '👔',
+        desc: '你所在县的县委书记，关键决策人。你的晋升需要他点头。他喜欢"懂事"的下属。',
+        personality: '爱喝茶，喜欢被人捧着',
+    },
+    {
+        id: 'mentor_3',
+        name: '赵部长',
+        title: '省厅厅长',
+        tier: 'very_high',
+        appearAtRank: 7,  // 副市长时出现
+        baseFavor: 40,
+        icon: '🎖️',
+        desc: '省里某厅厅长，关键时刻能推你一把。但求他办事的很多人，你得排队。',
+        personality: '务实派，看能力',
+    },
+    {
+        id: 'mentor_4',
+        name: '老首长',
+        title: '退休副省级',
+        tier: 'legendary',
+        appearAtRank: 9,  // 副省长时出现
+        baseFavor: 30,
+        icon: '🏛',
+        desc: '你的老首长，已经退休，但人脉遍布全省。传说一句话能让你跳过一级——当然代价也不小。',
+        personality: '深不可测，从不表态',
+    },
+];
+
+// 兼容旧名
+const MENTORS = MENTOR_TEMPLATES;
+
+// 维护贵人的事件（每年春节或特殊时机触发）
+// 注：维护事件里的 prompt() 可以用 mentor.personality 引用贵人的性格
+const MENTOR_MAINTENANCE_EVENTS = [
+    {
+        id: 'mentor_new_year',
+        title: '🧧 春节拜年',
+        prompt: (mentor) => `${mentor.icon} ${mentor.name} 给你发来拜年短信："小张，春节好啊，有空来家里坐坐。"\n\n他家客厅的桌上摆着<span class="highlight">两瓶茅台、一盒茶叶、一箱水果</span>，够不够？`,
+        options: [
+            { text: '【带齐礼物登门拜访】', effects: { rel: 5, guilt: 2 }, favor: 8 },
+            { text: '【只带水果意思意思】', effects: { rel: 1, rep: 1 }, favor: 3 },
+            { text: '【回个微信红包 200 元】', effects: { rel: 2, rep: 1 }, favor: 4 },
+            { text: '【说"工作忙，年后再说"】', effects: { perf: 1, rep: -2 }, favor: -10 },
+        ],
+    },
+    {
+        id: 'mentor_advice',
+        title: '💡 贵人的指点',
+        prompt: (mentor) => `${mentor.icon} ${mentor.name} 把你叫到办公室：<span class="quote">"小张，最近工作怎么样？听说组织上在考虑干部调整……"</span>\n\n<span class="highlight">${mentor.personality ? '他/她一贯的' + mentor.personality + '，' : ''}他在暗示什么。</span>`,
+        options: [
+            { text: '【认真请教：请您指点】', effects: { perf: 3, rel: 5 }, favor: 6 },
+            { text: '【主动表态：愿意多承担工作】', effects: { perf: 5, cln: -2, guilt: 3 }, favor: 8 },
+            { text: '【哭穷：现在任务太重】', effects: { perf: -3, rep: -3, rel: -5 }, favor: -8 },
+            { text: '【装傻：还没听说】', effects: { rel: -3 }, favor: -5 },
+        ],
+    },
+    {
+        id: 'mentor_dinner',
+        title: '🍶 私宴邀请',
+        prompt: (mentor) => `${mentor.icon} ${mentor.name} 私下给你打电话："周末我家里小聚，你过来一下。"\n\n饭局上还有 ${mentor.tier === 'legendary' ? '几位重要人物' : '几个他信得过的人'}。`,
+        options: [
+            { text: '【赴宴：带上好酒好茶】', effects: { rel: 8, guilt: 3, cln: -3 }, favor: 12 },
+            { text: '【赴宴：空手去】', effects: { rel: 2, rep: -2 }, favor: 2 },
+            { text: '【婉拒：说有紧急工作】', effects: { perf: 1, rep: -5, rel: -8 }, favor: -15 },
+        ],
+    },
+    {
+        id: 'mentor_ask',
+        title: '🆘 贵人求助',
+        prompt: (mentor) => `${mentor.icon} ${mentor.name} 打电话来，语气有点急：<span class="quote">"小张，我有个事想麻烦你……"</span>\n\n他希望你<span class="highlight">帮他的亲戚安排一个工作</span>，就在你辖区。`,
+        options: [
+            { text: '【爽快答应：没问题】', effects: { rel: 10, cln: -5, guilt: 5 }, favor: 15 },
+            { text: '【婉转答应：尽量安排】', effects: { rel: 5, cln: -2 }, favor: 8 },
+            { text: '【婉拒：编制满了】', effects: { rel: -8, rep: 2, cln: 3 }, favor: -12 },
+        ],
+    },
+];
+
+// 属性 key
+const STAT_KEYS = {
+    perf: 'perf',   // 政绩
+    rel: 'rel',     // 人脉
+    rep: 'rep',     // 口碑
+    cln: 'cln',     // 廉洁
+    sen: 'sen',     // 资历
+    guilt: 'guilt', // 心虚值 (隐藏)
+    favor: 'favor', // 人情代币 (隐藏)
+};
+
+// 属性显示名
+const STAT_NAMES = {
+    perf: '🧠 政绩',
+    rel: '🤝 人脉',
+    rep: '📢 口碑',
+    cln: '⚖️ 廉洁',
+    sen: '📅 资历',
+    guilt: '😰 心虚',
+    favor: '🎁 人情',
+};
+
+// 特殊事件类型
+const SPECIAL_EVENT_TYPE = {
+    PASSING_BUCK: 'passing_buck',     // 推诿扯皮
+    RELATED_DEPT: 'related_dept',     // 有关部门
+    MEETING_QTE: 'meeting_qte',       // 会场 QTE
+    DATA_MAGIC: 'data_magic',         // 数据魔术师
+    INSPECTION: 'inspection',         // 巡视检查
+    YEAR_REVIEW: 'year_review',       // 年终考核
+};
+
+// 转办意见库（推诿扯皮用）
+const PASSING_BUCK_OPTIONS = [
+    { text: '此事涉及资金拨付问题', target: '财政局', transfer: '建议转财政局阅处' },
+    { text: '该区域属两区交界', target: '民政局', transfer: '建议民政局重新划定管辖' },
+    { text: '涉及历史遗留问题', target: '信访局', transfer: '建议移交信访部门统筹' },
+    { text: '需要专业技术鉴定', target: '鉴定中心', transfer: '建议先由鉴定中心评估' },
+    { text: '召开多部门联席会议', target: 'all', transfer: '建议召开联席会议研究' },
+    { text: '属地管理原则', target: '街道办', transfer: '建议交属地街道办先行处置' },
+    { text: '不在本单位职责范围', target: '上级', transfer: '建议报请上级主管部门协调' },
+    { text: '需要补充材料', target: '投诉人', transfer: '请投诉人补充相关材料后再议' },
+];
+
+// 部门列表（有关部门用）
+const RELATED_DEPTS = [
+    { name: '规划局', icon: '🏗', attitude: '推诿', statement: '没有立项函我们不能批' },
+    { name: '住建局', icon: '🏢', attitude: '拖延', statement: '需要等规划局出具意见' },
+    { name: '城管局', icon: '🚧', attitude: '推诿', statement: '现场已移交街道办' },
+    { name: '街道办', icon: '🏘', attitude: '叫苦', statement: '我们没有执法权' },
+    { name: '财政局', icon: '💰', attitude: '拖延', statement: '资金需要人大批准' },
+    { name: '环保局', icon: '🌳', attitude: '慎重', statement: '需要做环评，周期 60 天' },
+];
+
+// 统计口径调整选项（数据魔术师用）
+const DATA_MAGIC_OPTIONS = [
+    { id: 'pots', text: '居民阳台盆栽计入绿化面积', guilt: 5, perf: 8, satire: '你家阳台的多肉也算' },
+    { id: 'base', text: '将基数从总面积改为"适宜绿化面积"', guilt: 8, perf: 12, satire: '选择性计算' },
+    { id: 'double', text: '已绿化项目按双倍计入', guilt: 10, perf: 15, satire: '一个公园算两次' },
+    { id: 'include', text: '将周边农田纳入辖区统计', guilt: 6, perf: 10, satire: '隔壁的菜地也是绿的' },
+    { id: 'season', text: '春季数据替代年终考核', guilt: 4, perf: 6, satire: '4 月数据最好看' },
+    { id: 'exclude', text: '将枯死苗木从总量中扣除', guilt: -3, perf: -5, satire: '让数据回到真实' },
+];
+
+// 单位地点（随职级提升）
+const LOCATIONS = [
+    '某县某局办公室',           // 科员
+    '某县某局',                 // 副科
+    '某县某局',                 // 科长
+    '某市某局',                 // 副处
+    '某市某局',                 // 处长
+    '某市某局',                 // 副局长
+    '某市某局',                 // 局长
+    '某市政府大楼',             // 副市长
+    '某市政府大楼',             // 市长
+    '省政府大院',               // 副省长
+    '省政府大院',               // 省长
+    '京西宾馆',                 // 副部长
+    '京西宾馆',                 // 部长
+    '中南海',                   // 副总理
+    '中南海',                   // 总理
+    '未知维度',                 // 彩蛋
+];
+
+function getLocationByRank(rankId) {
+    return LOCATIONS[Math.min(rankId, LOCATIONS.length - 1)];
+}

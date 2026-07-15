@@ -1,0 +1,304 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>官场浮生记 · 公务员升职模拟器</title>
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Ctext y='.9em' font-size='90'%3E%F0%9F%8D%90%3C/text%3E%3C/svg%3E">
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <div id="app">
+        <!-- 标题画面 -->
+        <div id="title-screen" class="screen active">
+            <div class="title-box">
+                <h1 class="game-title">官场浮生记</h1>
+                <p class="subtitle">一个关于选择、命运与茶杯的职场故事</p>
+                <div class="title-warning">
+                    <p>⚠ 本游戏纯属虚构讽刺，请勿对号入座</p>
+                    <p>⚠ 游戏中所有事件均为虚构，不代表现实</p>
+                </div>
+                <div class="char-creation">
+                    <h3>创建角色</h3>
+                    <input type="text" id="player-name" placeholder="请输入你的名字" maxlength="6" value="张三">
+                    <div class="background-select">
+                        <label>出身背景：</label>
+                        <select id="player-bg">
+                            <option value="0">普通家庭（无加成）</option>
+                            <option value="1">官宦世家（人脉+10）</option>
+                            <option value="2">商贾之后（资历+10）</option>
+                            <option value="3">名校博士（政绩+10）</option>
+                            <option value="4">烈士遗孤（口碑+15）</option>
+                        </select>
+                    </div>
+                    <div class="difficulty-select">
+                        <label>难度：</label>
+                        <select id="difficulty">
+                            <option value="easy">简单（容错率高）</option>
+                            <option value="normal" selected>普通（真实官场）</option>
+                            <option value="hard">困难（步步惊心）</option>
+                        </select>
+                    </div>
+                    <button id="start-btn" class="primary-btn">开始仕途</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- 主游戏画面 -->
+        <div id="game-screen" class="screen">
+            <!-- 顶部状态栏 -->
+            <header class="top-bar">
+                <div class="player-info">
+                    <span class="player-name" id="display-name">张三</span>
+                    <span class="player-title" id="display-title">某县科员</span>
+                    <span class="player-age" id="display-age">22岁</span>
+                    <span class="player-term" id="display-term">第1任期</span>
+                </div>
+                <div class="top-controls">
+                    <button id="ai-btn" title="AI 事件设置">🤖</button>
+                    <button id="save-btn" title="保存进度">💾</button>
+                    <button id="help-btn" title="帮助">❓</button>
+                </div>
+            </header>
+
+            <!-- 属性面板 -->
+            <aside class="stats-panel">
+                <h3>个人属性</h3>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>🧠 政绩</span>
+                        <span class="stat-value" id="stat-perf">50</span>
+                    </div>
+                    <div class="stat-bar"><div class="stat-fill perf" id="bar-perf"></div></div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>🤝 人脉</span>
+                        <span class="stat-value" id="stat-rel">50</span>
+                    </div>
+                    <div class="stat-bar"><div class="stat-fill rel" id="bar-rel"></div></div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>📢 口碑</span>
+                        <span class="stat-value" id="stat-rep">50</span>
+                    </div>
+                    <div class="stat-bar"><div class="stat-fill rep" id="bar-rep"></div></div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>⚖️ 廉洁</span>
+                        <span class="stat-value" id="stat-cln">80</span>
+                    </div>
+                    <div class="stat-bar"><div class="stat-fill cln" id="bar-cln"></div></div>
+                </div>
+                <div class="stat-item">
+                    <div class="stat-label">
+                        <span>📅 资历</span>
+                        <span class="stat-value" id="stat-sen">0</span>
+                    </div>
+                    <div class="stat-bar"><div class="stat-fill sen" id="bar-sen"></div></div>
+                </div>
+
+                <div class="alert-section" id="alert-section" style="display:none">
+                    <h4>⚠️ 警示</h4>
+                    <div id="alert-text"></div>
+                </div>
+            </aside>
+
+            <!-- 主内容区 -->
+            <main class="main-content">
+                <!-- 事件窗口 -->
+                <section id="event-panel" class="event-panel">
+                    <div class="event-header">
+                        <span class="event-time" id="event-time">第一年·春</span>
+                        <span class="event-location" id="event-location">某县某局</span>
+                    </div>
+                    <div class="event-title" id="event-title">欢迎来到体制内</div>
+                    <div class="event-desc" id="event-desc">
+                        <!-- 事件描述将在这里显示 -->
+                    </div>
+                    <div class="event-choices" id="event-choices">
+                        <!-- 选项将在这里显示 -->
+                    </div>
+                </section>
+
+                <!-- 底部信息 -->
+                <section class="bottom-info">
+                    <div class="info-tabs">
+                        <button class="tab-btn active" data-tab="log">📜 履历</button>
+                        <button class="tab-btn" data-tab="contacts">📒 关系</button>
+                        <button class="tab-btn" data-tab="promotion">📊 晋升</button>
+                    </div>
+                    <div class="info-content">
+                        <div id="tab-log" class="tab-pane active">
+                            <ul id="log-list"></ul>
+                        </div>
+                        <div id="tab-contacts" class="tab-pane">
+                            <ul id="contacts-list"></ul>
+                        </div>
+                        <div id="tab-promotion" class="tab-pane">
+                            <div id="promotion-info"></div>
+                        </div>
+                    </div>
+                </section>
+            </main>
+        </div>
+
+        <!-- 结局画面 -->
+        <div id="ending-screen" class="screen">
+            <div class="ending-box">
+                <h1 id="ending-title"></h1>
+                <h3 id="ending-subtitle"></h3>
+                <div id="ending-summary"></div>
+                <div id="ending-stats"></div>
+                <div id="ending-flavor"></div>
+                <button id="restart-btn" class="primary-btn">重新开始</button>
+            </div>
+        </div>
+
+        <!-- 帮助弹窗 -->
+        <div id="help-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-modal">&times;</span>
+                <h2>游戏说明</h2>
+                <h4>核心属性</h4>
+                <ul>
+                    <li><b>政绩</b>：工作能力与实绩，影响升迁核心</li>
+                    <li><b>人脉</b>：关系网，信息与机会的来源</li>
+                    <li><b>口碑</b>：群众和同事对你的看法</li>
+                    <li><b>廉洁</b>：红线指标，跌破30有落马风险</li>
+                    <li><b>资历</b>：随任期自动积累</li>
+                </ul>
+                <h4>隐藏属性</h4>
+                <ul>
+                    <li><b>😰 心虚值</b>：每做一次"留痕"操作会增加。巡视检查时心虚值越高，暴雷概率越大</li>
+                    <li><b>🎁 人情代币</b>：用于场外招（如摆平有关部门死循环、巡视时封口）</li>
+                </ul>
+                <h4>特殊事件</h4>
+                <ul>
+                    <li><b>🔥 推诿扯皮</b>：卡牌防守，倒计时内把投诉件转出去</li>
+                    <li><b>🌀 有关部门</b>：多部门死循环，需要人情代币破解</li>
+                    <li><b>🎤 重要会议</b>：QTE 节奏小游戏，按 N/W 键回应领导</li>
+                    <li><b>📊 数据魔术</b>：年终统计口径调整</li>
+                    <li><b>🔍 巡视检查</b>：心虚值过高时触发</li>
+                </ul>
+                <h4>AI 事件（可选）</h4>
+                <p>本游戏支持接入 AI 动态生成事件。每次事件会根据你的职级、属性、近期选择、剧情状态生成独特内容，不会重复。</p>
+                <p>点击右上角"🤖 AI"按钮配置你的 API Key（支持任何 OpenAI 兼容接口）。</p>
+                <h4>如何玩</h4>
+                <ul>
+                    <li>每回合代表半年时间，处理一个事件</li>
+                    <li>每 1 年有晋升机会</li>
+                    <li>60岁退休，会触发最终结局</li>
+                    <li>廉洁归零或心虚过高，触发"落马"结局</li>
+                </ul>
+                <h4>游戏风格</h4>
+                <p>本游戏采用讽刺幽默风格，所有事件均为虚构创作，请勿对号入座。</p>
+            </div>
+        </div>
+
+        <!-- AI 设置弹窗 -->
+        <div id="ai-modal" class="modal">
+            <div class="modal-content">
+                <span class="close-modal" id="ai-close">&times;</span>
+                <h2>🤖 AI 事件生成</h2>
+                <p style="color:#888; margin-bottom: 15px;">
+                    启用后，AI 会根据你的游戏状态动态生成独特事件。
+                    不启用时使用本地 50+ 高质量事件库（也已加入防重复机制）。
+                </p>
+
+                <div class="ai-presets">
+                    <h4>快速预设</h4>
+                    <div class="preset-buttons" id="preset-buttons">
+                        <!-- 按钮由 JS 动态生成 -->
+                    </div>
+                </div>
+
+                <div class="ai-field">
+                    <label>启用 AI：</label>
+                    <input type="checkbox" id="ai-enabled" style="width: 20px; height: 20px;">
+                </div>
+                <div class="ai-field">
+                    <label>API Base URL：</label>
+                    <input type="text" id="ai-base-url" placeholder="https://api.openai.com/v1">
+                </div>
+                <div class="ai-field">
+                    <label>API Key：</label>
+                    <input type="password" id="ai-api-key" placeholder="sk-...">
+                </div>
+                <div class="ai-field">
+                    <label>Model：</label>
+                    <input type="text" id="ai-model" placeholder="gpt-4o-mini">
+                </div>
+                <div class="ai-field">
+                    <label>认证方式：</label>
+                    <select id="ai-auth-type">
+                        <option value="bearer">Authorization: Bearer ...</option>
+                        <option value="x-api-key">x-api-key 头</option>
+                        <option value="none">无认证（Ollama 本地）</option>
+                    </select>
+                </div>
+                <div class="ai-field">
+                    <label>调用频率：</label>
+                    <select id="ai-interval">
+                        <option value="1">每回合都调用（最丰富）</option>
+                        <option value="2" selected>每隔 1 回合调用 1 次（平衡）</option>
+                        <option value="3">每隔 2 回合调用 1 次（省成本）</option>
+                    </select>
+                </div>
+
+                <details class="ai-advanced">
+                    <summary>🔧 高级设置（自定义端点、Headers）</summary>
+                    <div class="ai-field">
+                        <label>端点路径：</label>
+                        <input type="text" id="ai-endpoint" placeholder="/chat/completions">
+                    </div>
+                    <div class="ai-field">
+                        <label>自定义 Headers：</label>
+                        <textarea id="ai-headers" rows="3" placeholder='{"X-Custom-Header": "value"}'></textarea>
+                    </div>
+                    <p class="ai-hint">JSON 格式。已自动加上 Content-Type 和认证头。</p>
+                </details>
+
+                <div class="ai-actions">
+                    <button class="primary-btn" id="ai-test-btn">🔌 测试连接</button>
+                    <button class="primary-btn" id="ai-save-btn">💾 保存配置</button>
+                </div>
+                <div class="ai-status" id="ai-status"></div>
+                <div class="ai-info">
+                    <h4>支持的接口</h4>
+                    <ul>
+                        <li>OpenAI 官方 (gpt-4o-mini / gpt-4o)</li>
+                        <li>DeepSeek (deepseek-chat)</li>
+                        <li>月之暗面 Kimi (moonshot-v1-8k)</li>
+                        <li>智谱 GLM (glm-4-flash)</li>
+                        <li>MiniMax (MiniMax-Text-01)</li>
+                        <li>Ollama 本地模型（无需 API Key）</li>
+                        <li>任何兼容 OpenAI Chat Completion 格式的 API</li>
+                    </ul>
+                    <p style="color:#888; font-size:13px; margin-top: 10px;">
+                        你的 API Key 仅保存在浏览器本地，不会上传到任何服务器。
+                    </p>
+                </div>
+            </div>
+        </div>
+
+        <!-- 特殊事件模态框 -->
+        <div id="special-event-modal" class="modal">
+            <div class="modal-content modal-content-wide">
+                <span class="close-modal" id="special-close">&times;</span>
+                <h2 id="special-title">特殊事件</h2>
+                <p id="special-subtitle" style="color:#888;"></p>
+                <div id="special-body"></div>
+            </div>
+        </div>
+    </div>
+
+    <script src="data.js"></script>
+    <script src="events.js"></script>
+    <script src="special.js"></script>
+    <script src="ai.js"></script>
+    <script src="game.js"></script>
+</body>
+</html>

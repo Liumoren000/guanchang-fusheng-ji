@@ -1,0 +1,1264 @@
+// =====================================================
+// 游戏核心逻辑
+// =====================================================
+
+const Game = {
+    state: null,
+
+    // 初始化
+    init() {
+        this.bindUI();
+        this.showScreen('title-screen');
+    },
+
+    // 绑定 UI 事件
+    bindUI() {
+        document.getElementById('start-btn').addEventListener('click', () => this.startGame());
+        document.getElementById('save-btn').addEventListener('click', () => this.save());
+        document.getElementById('help-btn').addEventListener('click', () => this.showHelp());
+        document.getElementById('restart-btn').addEventListener('click', () => this.restart());
+        document.querySelector('.close-modal').addEventListener('click', () => this.hideHelp());
+
+        // AI 设置
+        document.getElementById('ai-btn').addEventListener('click', () => this.showAISettings());
+        document.getElementById('ai-close').addEventListener('click', () => this.hideAISettings());
+        document.getElementById('ai-save-btn').addEventListener('click', () => this.saveAISettings());
+        document.getElementById('ai-test-btn').addEventListener('click', () => this.testAIConnection());
+
+        // 标签页切换
+        document.querySelectorAll('.tab-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.switchTab(btn.dataset.tab));
+        });
+
+        // 模态框点击外部关闭
+        document.getElementById('help-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'help-modal') this.hideHelp();
+        });
+        document.getElementById('ai-modal').addEventListener('click', (e) => {
+            if (e.target.id === 'ai-modal') this.hideAISettings();
+        });
+    },
+
+    // 显示 AI 设置
+    showAISettings() {
+        AIProvider.loadConfig();
+        document.getElementById('ai-enabled').checked = AIProvider.config.enabled;
+        document.getElementById('ai-base-url').value = AIProvider.config.baseURL;
+        document.getElementById('ai-api-key').value = AIProvider.config.apiKey;
+        document.getElementById('ai-model').value = AIProvider.config.model;
+        document.getElementById('ai-auth-type').value = AIProvider.config.authType || 'bearer';
+        document.getElementById('ai-interval').value = AIProvider.config.interval || 2;
+        document.getElementById('ai-endpoint').value = AIProvider.config.endpoint || '/chat/completions';
+        const headersStr = JSON.stringify(AIProvider.config.customHeaders || {}, null, 2);
+        document.getElementById('ai-headers').value = headersStr === '{}' ? '' : headersStr;
+        document.getElementById('ai-status').textContent = '';
+        document.getElementById('ai-status').className = 'ai-status';
+        this.renderPresetButtons();
+        document.getElementById('ai-modal').classList.add('active');
+    },
+
+    // 渲染预设按钮
+    renderPresetButtons() {
+        const container = document.getElementById('preset-buttons');
+        if (!container) return;
+        container.innerHTML = '';
+        for (const [key, preset] of Object.entries(AIProvider.presets)) {
+            const btn = document.createElement('button');
+            btn.className = 'preset-btn';
+            btn.textContent = preset.name;
+            btn.dataset.preset = key;
+            btn.addEventListener('click', () => this.applyPreset(key));
+            container.appendChild(btn);
+        }
+    },
+
+    // 应用预设
+    applyPreset(key) {
+        const preset = AIProvider.presets[key];
+        if (!preset) return;
+        AIProvider.loadConfig();
+        AIProvider.config.baseURL = preset.baseURL;
+        AIProvider.config.model = preset.model;
+        AIProvider.config.authType = preset.authType;
+        AIProvider.config.endpoint = preset.endpoint;
+        // 切换到 UI
+        document.getElementById('ai-base-url').value = preset.baseURL;
+        document.getElementById('ai-model').value = preset.model;
+        document.getElementById('ai-auth-type').value = preset.authType;
+        document.getElementById('ai-endpoint').value = preset.endpoint;
+        // 标记 active
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        const btn = document.querySelector(`.preset-btn[data-preset="${key}"]`);
+        if (btn) btn.classList.add('active');
+    },
+
+    hideAISettings() {
+        document.getElementById('ai-modal').classList.remove('active');
+    },
+
+    saveAISettings() {
+        AIProvider.config.enabled = document.getElementById('ai-enabled').checked;
+        AIProvider.config.baseURL = document.getElementById('ai-base-url').value.trim() || 'https://api.openai.com/v1';
+        AIProvider.config.apiKey = document.getElementById('ai-api-key').value.trim();
+        AIProvider.config.model = document.getElementById('ai-model').value.trim() || 'gpt-4o-mini';
+        AIProvider.config.authType = document.getElementById('ai-auth-type').value;
+        AIProvider.config.interval = parseInt(document.getElementById('ai-interval').value) || 2;
+        AIProvider.config.endpoint = document.getElementById('ai-endpoint').value.trim() || '/chat/completions';
+        // 解析自定义 headers
+        const headersText = document.getElementById('ai-headers').value.trim();
+        try {
+            if (headersText) {
+                AIProvider.config.customHeaders = JSON.parse(headersText);
+            } else {
+                AIProvider.config.customHeaders = {};
+            }
+        } catch (e) {
+            this.setAIStatus('❌ 自定义 Headers JSON 解析失败: ' + e.message, 'error');
+            return;
+        }
+        // CORS 警告
+        if (AIProvider.config.authType === 'x-api-key') {
+            this.setAIStatus('⚠️ x-api-key 头可能被 CORS 拦截，建议改用 Bearer', 'error');
+        } else {
+            AIProvider.saveConfig();
+            this.setAIStatus('✅ 配置已保存到浏览器本地', 'success');
+        }
+    },
+
+    // 应用预设时也提示
+    applyPreset(key) {
+        const preset = AIProvider.presets[key];
+        if (!preset) return;
+        AIProvider.loadConfig();
+        AIProvider.config.baseURL = preset.baseURL;
+        AIProvider.config.model = preset.model;
+        AIProvider.config.authType = preset.authType;
+        AIProvider.config.endpoint = preset.endpoint;
+        document.getElementById('ai-base-url').value = preset.baseURL;
+        document.getElementById('ai-model').value = preset.model;
+        document.getElementById('ai-auth-type').value = preset.authType;
+        document.getElementById('ai-endpoint').value = preset.endpoint;
+        document.querySelectorAll('.preset-btn').forEach(b => b.classList.remove('active'));
+        const btn = document.querySelector(`.preset-btn[data-preset="${key}"]`);
+        if (btn) btn.classList.add('active');
+        if (preset.authType === 'x-api-key') {
+            this.setAIStatus('⚠️ x-api-key 头可能被 CORS 拦截，建议改用 Bearer 模式', 'error');
+        }
+    },
+
+    async testAIConnection() {
+        this.saveAISettings();
+        const status = document.getElementById('ai-status');
+        status.textContent = '🔌 正在测试连接...';
+        status.className = 'ai-status';
+        const result = await AIProvider.testConnection();
+        if (result.ok) {
+            this.setAIStatus('✅ 连接成功！AI 事件已启用', 'success');
+        } else {
+            this.setAIStatus('❌ ' + result.error, 'error');
+        }
+    },
+
+    setAIStatus(text, type) {
+        const status = document.getElementById('ai-status');
+        status.textContent = text;
+        status.className = 'ai-status ' + (type || '');
+    },
+
+    // 切换屏幕
+    showScreen(screenId) {
+        document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+        document.getElementById(screenId).classList.add('active');
+    },
+
+    // 开始游戏
+    startGame() {
+        const name = document.getElementById('player-name').value.trim() || '张三';
+        const bg = parseInt(document.getElementById('player-bg').value);
+        const diff = document.getElementById('difficulty').value;
+
+        const bgConfig = BACKGROUNDS[bg];
+        const diffConfig = DIFFICULTY[diff];
+
+        // 强制启用 AI（如果 API Key 已配置）
+        AIProvider.loadConfig();
+        if (AIProvider.config.apiKey) {
+            AIProvider.config.enabled = true;
+        }
+
+        this.state = {
+            player: {
+                name,
+                rankId: 0,
+                age: TIME_CFG.startAge,
+                turn: 0,           // 总回合数
+                yearTurn: 0,       // 当前年的回合 (0=春, 1=夏)
+                perf: 30 + (bgConfig.bonuses.perf || 0),
+                rel: 30 + (bgConfig.bonuses.rel || 0),
+                rep: 30 + (bgConfig.bonuses.rep || 0),
+                cln: 80 + (bgConfig.bonuses.cln || 0),
+                sen: 0 + (bgConfig.bonuses.sen || 0),
+                guilt: 0,          // 心虚值 (隐藏)
+                favor: 5,          // 人情代币 (隐藏)
+                bg: bg,
+            },
+            difficulty: diff,
+            diffConfig,
+            log: [],
+            contacts: this.initContacts(),
+            mentors: [],                  // 玩家遇到的贵人
+            appearedMentors: [],          // 已经出现的贵人 ID（防止重复出现）
+            lastMentorEventTurn: 0,       // 上次维护贵人事件的回合
+            pendingPromotion: false,
+            retired: false,
+            ending: null,
+            corruptionCount: 0,
+            goodDeedCount: 0,
+            specialEventCount: 0,
+            yearEndProcessed: {},
+            eventHistory: [],
+            recentEvents: {
+                justPromoted: false,
+                justCorrupted: false,
+                justInspected: false,
+                aboutToRetire: false,
+                firedInLastThree: false,
+            },
+        };
+
+        // 添加初始关系人
+        this.log(`欢迎 ${name} 加入公务员队伍，初始职级：${RANKS[0].name}`);
+        this.log(`出身背景：${bgConfig.name}`);
+        this.log(`难度：${diffConfig.label}`);
+
+        if (AIProvider.config.enabled) {
+            this.log('🤖 AI 事件生成已启用');
+        } else {
+            this.log('📚 AI 未启用，使用本地事件库（建议双击 setup.html 启用 AI）');
+        }
+
+        this.showScreen('game-screen');
+        this.renderAll();
+
+        // 直接渲染欢迎事件，不推进时间
+        const welcomeEvent = EVENTS.find(e => e.id === 'welcome');
+        if (welcomeEvent) {
+            this.renderEvent(welcomeEvent);
+        } else {
+            const events = getRandomEvents(1, this.state);
+            this.renderEvent(events[0]);
+        }
+        this.renderStats();
+        this.renderPlayerInfo();
+        this.renderContacts();
+        this.renderPromotion();
+    },
+
+    // 初始化关系网
+    initContacts() {
+        return CONTACT_TEMPLATES.slice(0, 5).map(t => ({
+            ...t,
+            currentRel: t.baseRel,
+            alive: true,
+        }));
+    },
+
+    // 添加日志
+    log(text) {
+        if (!this.state) return;
+        const time = this.formatTime();
+        this.state.log.unshift({ time, text });
+        if (this.state.log.length > 50) this.state.log.length = 50;
+        this.renderLog();
+    },
+
+    formatTime() {
+        if (!this.state) return '';
+        const totalYears = this.state.player.age - TIME_CFG.startAge;
+        const startYear = 2024;  // 游戏起始年份
+        const year = startYear + totalYears;
+        const season = SEASONS[this.state.player.yearTurn];
+        return `${year}年·${season}`;
+    },
+
+    // 推进回合
+    async nextTurn() {
+        // 推进时间
+        this.state.player.yearTurn++;
+        if (this.state.player.yearTurn >= TIME_CFG.turnsPerYear) {
+            this.state.player.yearTurn = 0;
+            this.state.player.age++;
+            this.state.player.sen += TIME_CFG.senPerYear;
+            // 每年心虚值自然衰减
+            this.state.player.guilt = Math.max(0, this.state.player.guilt - HIDDEN_STATS.guiltDecayPerYear);
+        }
+        this.state.player.turn++;
+
+        // 检查结局
+        if (this.checkEnding()) return;
+
+        // 检查贵人出现（async，可能等 AI）
+        await this.checkMentorAppear();
+        // 如果有贵人事件在等待显示，跳过抽普通事件
+        if (this.state.pendingMentorEvent) {
+            this.state.pendingMentorEvent = null;
+            return;
+        }
+
+        // 触发特殊事件
+        if (this.maybeTriggerSpecialEvent()) return;
+
+        // 抽事件（AI 或本地）
+        await this.fetchAndRenderEvent();
+
+        // 维护贵人事件：每年底（yearTurn 0 时）随机触发
+        if (this.state.player.yearTurn === 0 && this.state.mentors.length > 0) {
+            // 30% 概率触发维护事件
+            if (Math.random() < 0.3) {
+                setTimeout(() => {
+                    if (!document.getElementById('special-event-modal').classList.contains('active')) {
+                        this.triggerMentorMaintenance();
+                    }
+                }, 2000);
+            }
+        }
+    },
+
+    // 检查是否有新贵人应该出现（async，等 AI）
+    async checkMentorAppear() {
+        if (typeof MENTOR_TEMPLATES === 'undefined' && typeof MENTORS === 'undefined') return;
+        const templates = typeof MENTOR_TEMPLATES !== 'undefined' ? MENTOR_TEMPLATES : MENTORS;
+        const rankId = this.state.player.rankId;
+
+        for (const template of templates) {
+            // 达到出现条件 + 还没出现过
+            if (rankId >= template.appearAtRank &&
+                !this.state.appearedMentors.includes(template.id)) {
+
+                // 30% 概率立即触发（避免每次晋升都触发）
+                if (Math.random() < 0.3) {
+                    this.state.appearedMentors.push(template.id);
+                    // AI 模式：动态生成贵人；本地模式：用模板
+                    await this.spawnMentor(template);
+                    return;  // 一次只触发一个
+                }
+            }
+        }
+    },
+
+    // 生成/添加贵人（async）
+    async spawnMentor(template) {
+        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
+        let mentorData;
+
+        if (useAI) {
+            try {
+                this.renderMentorLoading();
+                mentorData = await AIProvider.generateMentorAppear(this.state, template.tier, template.appearAtRank);
+            } catch (e) {
+                console.warn('AI 贵人生成失败，使用本地模板:', e.message);
+                mentorData = template;
+            }
+        } else {
+            mentorData = template;
+        }
+
+        // 添加到玩家贵人列表
+        const mentor = {
+            id: template.id,
+            name: mentorData.name || template.name,
+            title: mentorData.title || template.title,
+            icon: mentorData.icon || template.icon,
+            desc: mentorData.desc || template.desc,
+            baseFavor: mentorData.baseFavor || template.baseFavor,
+            favor: mentorData.baseFavor || template.baseFavor,
+            tier: template.tier,
+            appearAtRank: template.appearAtRank,
+            personality: mentorData.personality || template.personality || '',
+            appearedTurn: this.state.player.turn,
+            isAI: useAI && (mentorData.name !== template.name),
+        };
+        this.state.mentors.push(mentor);
+        this.state.pendingMentorEvent = mentor;
+
+        // 触发出现事件
+        this.triggerMentorAppearEvent(mentor);
+    },
+
+    // 渲染"贵人在路上"loading
+    renderMentorLoading() {
+        const p = this.state.player;
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = getLocationByRank(p.rankId);
+        document.getElementById('event-title').textContent = '命运的邂逅...';
+        document.getElementById('event-desc').innerHTML =
+            '<p style="color:#d4af37; text-align:center; padding: 40px 0;">🤝 AI 正在安排一位关键人物登场...</p>';
+        document.getElementById('event-choices').innerHTML = '';
+        this.renderStats();
+    },
+
+    // 触发"遇见贵人"事件
+    triggerMentorAppearEvent(mentor) {
+        const tierDesc = {
+            low: '基层老领导',
+            high: '关键决策人',
+            very_high: '省里大人物',
+            legendary: '传说中的老首长',
+        }[mentor.tier];
+
+        const aiTag = mentor.isAI ? '<span style="color:#d4af37; font-size:12px;">🤖 AI 生成</span>' : '';
+
+        const event = {
+            title: '🤝 遇见 ' + mentor.name + (mentor.isAI ? ' 🤖' : ''),
+            desc: `<div class="mentor-appear">
+                <div class="mentor-icon-big">${mentor.icon}</div>
+                <div class="mentor-title-big">${mentor.name} ${aiTag}</div>
+                <div class="mentor-subtitle">${mentor.title}</div>
+                <div class="mentor-tier">【${tierDesc}】</div>
+                <p style="margin-top: 15px; line-height: 1.8;">${mentor.desc}</p>
+                ${mentor.personality ? `<p style="margin-top: 8px; color:#888; font-size:13px; font-style:italic;">性格：${mentor.personality}</p>` : ''}
+                <p style="margin-top: 10px; color: #d4af37; font-style: italic;">
+                    ${mentor.isAI ? '命运的齿轮开始转动...' : '在一次偶然的场合，他/她注意到了你。'}
+                </p>
+            </div>`,
+            choices: [
+                { text: '【主动示好：上前自我介绍】', effects: { rel: 3, perf: 1 }, hint: '给他/她留下好印象' },
+                { text: '【保持距离：礼貌点头】', effects: { rep: 1 }, hint: '不卑不亢' },
+                { text: '【请他吃饭：表达敬意】', effects: { rel: 5, cln: -2, guilt: 2 }, hint: '主动投资' },
+            ],
+        };
+        this.renderEvent(event);
+    },
+
+    // 触发"维护贵人"事件（每年或特定时机）
+    triggerMentorMaintenance() {
+        if (this.state.mentors.length === 0) return;
+
+        // 随机选一个贵人
+        const mentor = this.state.mentors[Math.floor(Math.random() * this.state.mentors.length)];
+
+        // 好感度低时，可能触发负面事件
+        if (mentor.favor < 30) {
+            this.triggerMentorDiscontent(mentor);
+            return;
+        }
+
+        // 选一个维护事件模板
+        const template = MENTOR_MAINTENANCE_EVENTS[Math.floor(Math.random() * MENTOR_MAINTENANCE_EVENTS.length)];
+        const event = {
+            title: template.title,
+            desc: `<div class="mentor-event">${template.prompt(mentor)}</div>`,
+            choices: template.options.map((opt, i) => ({
+                text: opt.text,
+                effects: opt.effects || {},
+                _mentorFavor: opt.favor,
+                _mentorId: mentor.id,
+            })),
+        };
+        this.renderEvent(event);
+    },
+
+    // 贵人不满事件（好感低时）
+    triggerMentorDiscontent(mentor) {
+        const event = {
+            title: '⚠️ ' + mentor.name + ' 的冷淡',
+            desc: `<div class="mentor-cold">${mentor.icon} ${mentor.name} 见到你时态度很淡：<span class="quote">"哦，是你啊。最近工作忙吧？都没怎么见你……"</span><br><br>他/她对你的好感度已经降到了 <b style="color:#ff6b6b;">${mentor.favor}</b>。如果你不修复关系，关键时刻他/她不会帮你。</div>`,
+            choices: [
+                { text: '【立刻示好：承认错误】', effects: { rel: 3, rep: -2 }, _mentorFavor: 15 },
+                { text: '【私下送礼：亡羊补牢】', effects: { cln: -3, guilt: 4 }, _mentorFavor: 18 },
+                { text: '【继续疏远】', effects: {}, _mentorFavor: -5 },
+            ],
+        };
+        // 把 _mentorFavor 标记也存到 choices
+        event.choices = event.choices.map(c => ({ ...c, _mentorId: mentor.id }));
+        this.renderEvent(event);
+    },
+
+    // 抽事件并渲染
+    async fetchAndRenderEvent() {
+        // 显示加载状态
+        this.renderLoadingEvent();
+        this.renderStats();
+        this.renderPlayerInfo();
+        this.renderContacts();
+        this.renderPromotion();
+
+        const event = await this.fetchEvent();
+        this.renderEvent(event);
+    },
+
+    // 抽一个事件
+    async fetchEvent() {
+        const cfg = AIProvider.config;
+        const useAI = cfg.enabled && cfg.apiKey &&
+                      this.state.player.turn % (cfg.interval || 1) === 0;
+
+        if (useAI) {
+            try {
+                // 检查缓存
+                const cached = AIProvider.checkCache(this.state);
+                if (cached) {
+                    return cached;
+                }
+
+                // 调用 AI
+                const event = await AIProvider.generateEvent(this.state);
+
+                // 缓存
+                AIProvider.writeCache(this.state, event);
+
+                return event;
+            } catch (e) {
+                console.warn('AI 生成失败，回退到本地:', e.message);
+                this._aiError = e.message;
+            }
+        }
+
+        // 本地智能选择
+        return LocalEventSelector.selectEvent(this.state);
+    },
+
+    // 渲染加载状态
+    renderLoadingEvent() {
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = getLocationByRank(this.state.player.rankId);
+        document.getElementById('event-title').textContent = '正在生成事件...';
+        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey &&
+                      this.state.player.turn % (AIProvider.config.interval || 1) === 0;
+        document.getElementById('event-desc').innerHTML = useAI ?
+            '<p style="color:#d4af37; text-align:center; padding: 40px 0;">🤖 AI 正在为你生成一个独特事件...</p>' :
+            '<p style="color:#888; text-align:center; padding: 40px 0;">正在抽取事件...</p>';
+        document.getElementById('event-choices').innerHTML = '';
+    },
+
+    // 尝试触发特殊事件
+    maybeTriggerSpecialEvent() {
+        const p = this.state.player;
+
+        // 数据魔术师（每 2 年 = turn % 4 == 0）- 不要太频繁
+        if (p.turn > 0 && p.turn % TIME_CFG.dataMagicInterval === 0) {
+            const dataKey = `${p.age}-data`;
+            if (!this.state.yearEndProcessed[dataKey] && p.rankId >= 1) {
+                this.state.yearEndProcessed[dataKey] = true;
+                this.triggerSpecialEvent('data_magic');
+                return true;
+            }
+        }
+
+        // 巡视检查（按时间间隔 + 职级）
+        for (const trigger of HIDDEN_STATS.inspectionTriggers) {
+            if (p.turn > 0 && p.turn % trigger.turnInterval === 0 && p.rankId >= trigger.minRank) {
+                const risk = getGuiltRiskLevel(p.guilt);
+                if (Math.random() < risk.chance) {
+                    this.triggerSpecialEvent('inspection', { risk });
+                    return true;
+                }
+            }
+        }
+
+        // 推诿扯皮（每 6 回合 + 科级以上）
+        if (p.turn % 6 === 3 && p.rankId >= 1 && Math.random() < 0.9) {
+            this.triggerSpecialEvent('passing_buck');
+            return true;
+        }
+
+        // 会场 QTE（每 5 回合 + 副科以上）
+        if (p.turn % 5 === 2 && p.rankId >= 1 && Math.random() < 0.9) {
+            this.triggerSpecialEvent('meeting_qte');
+            return true;
+        }
+
+        // 有关部门（每 8 回合 + 副处以上）
+        if (p.turn % 8 === 5 && p.rankId >= 3 && Math.random() < 0.8) {
+            this.triggerSpecialEvent('related_dept');
+            return true;
+        }
+
+        return false;
+    },
+
+    // 触发特殊事件
+    triggerSpecialEvent(type, extra = {}) {
+        this.state.specialEventCount++;
+        switch (type) {
+            case 'passing_buck':
+                SpecialEvents.startPassingBuck(this);
+                break;
+            case 'related_dept':
+                SpecialEvents.startRelatedDept(this);
+                break;
+            case 'meeting_qte':
+                SpecialEvents.startMeetingQTE(this);
+                break;
+            case 'data_magic':
+                SpecialEvents.startDataMagic(this);
+                break;
+            case 'inspection':
+                SpecialEvents.startInspection(this, extra.risk);
+                break;
+            case 'year_review':
+                SpecialEvents.startYearReview(this);
+                break;
+        }
+    },
+
+    // 渲染事件
+    renderEvent(event) {
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = getLocationByRank(this.state.player.rankId);
+        document.getElementById('event-title').textContent = event.title;
+        document.getElementById('event-desc').innerHTML = event.desc;
+
+        const choicesDiv = document.getElementById('event-choices');
+        choicesDiv.innerHTML = '';
+
+        event.choices.forEach((choice, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerHTML = `
+                <div>${String.fromCharCode(65 + idx)}. ${choice.text}</div>
+                ${choice.hint ? `<div class="choice-hint">💡 ${choice.hint}</div>` : ''}
+            `;
+            btn.addEventListener('click', () => this.handleChoice(event, choice));
+            choicesDiv.appendChild(btn);
+        });
+    },
+
+    // 处理玩家选择
+    async handleChoice(event, choice) {
+        // 记录剧情标记
+        this.detectStoryFlags(event, choice);
+
+        // 记录事件到历史
+        this.state.eventHistory.push({
+            title: event.title,
+            chosenText: choice.text,
+            effects: choice.effects,
+            turn: this.state.player.turn,
+            isAI: event.isAI || false,
+        });
+        if (this.state.eventHistory.length > 20) {
+            this.state.eventHistory.shift();
+        }
+
+        // 应用效果
+        if (choice.effects) {
+            for (const [key, val] of Object.entries(choice.effects)) {
+                if (key in this.state.player) {
+                    this.state.player[key] += val;
+                }
+            }
+            // 计数
+            if ((choice.effects.cln || 0) < -3) {
+                this.state.corruptionCount++;
+            }
+            if ((choice.effects.cln || 0) > 3 && (choice.effects.perf || 0) > 0) {
+                this.state.goodDeedCount++;
+            }
+            if ((choice.effects.guilt || 0) > 0) {
+                this.state.recentEvents.justCorrupted = true;
+            }
+        }
+
+        // 处理贵人好感度变化
+        if (choice._mentorFavor !== undefined && choice._mentorId) {
+            const mentor = this.state.mentors.find(m => m.id === choice._mentorId);
+            if (mentor) {
+                mentor.favor = Math.max(0, Math.min(100, mentor.favor + choice._mentorFavor));
+                this.log(`🤝 ${mentor.name} 好感度: ${mentor.favor}`);
+            }
+            this.renderContacts();
+        }
+
+        // 限制数值范围
+        this.clampStats();
+
+        // 添加日志
+        const aiTag = event.isAI ? ' 🤖' : '';
+        this.log(`📌${aiTag} ${event.title} → ${choice.text.substring(0, 30)}${choice.text.length > 30 ? '...' : ''}`);
+
+        // 渲染效果
+        this.renderStats();
+        this.renderPlayerInfo();
+        this.renderAlert();
+
+        // 检查结局
+        if (this.checkEnding()) return;
+
+        // 检查晋升机会
+        if (this.state.player.turn > 0 && this.state.player.turn % TIME_CFG.promotionInterval === 0) {
+            this.state.pendingPromotion = true;
+            await this.checkPromotion();
+            return;
+        }
+
+        // 进入下一回合
+        setTimeout(() => this.nextTurn(), 300);
+    },
+
+    // 检测剧情标记
+    detectStoryFlags(event, choice) {
+        const p = this.state.player;
+        const oldRank = this.state._lastRenderedRank || 0;
+        this.state._lastRenderedRank = p.rankId;
+
+        // 刚晋升
+        if (p.rankId > oldRank) {
+            this.state.recentEvents.justPromoted = true;
+            this.state._promotionFlagTurn = this.state.player.turn;
+        } else if (this.state._promotionFlagTurn && this.state.player.turn - this.state._promotionFlagTurn > 2) {
+            this.state.recentEvents.justPromoted = false;
+        }
+
+        // 即将退休
+        if (p.age >= 55) {
+            this.state.recentEvents.aboutToRetire = true;
+        }
+
+        // 心虚值高
+        if (p.guilt > 50) {
+            this.state.recentEvents.guiltHigh = true;
+        }
+
+        // 被批评（reputation 大跌）
+        if ((choice.effects?.perf || 0) < -5) {
+            this.state.recentEvents.firedInLastThree = true;
+        } else if (this.state.player.turn % 3 === 0) {
+            this.state.recentEvents.firedInLastThree = false;
+        }
+    },
+
+    // 限制属性范围
+    clampStats() {
+        const max = this.state.diffConfig.statMax;
+        for (const key of ['perf', 'rel', 'rep', 'cln', 'sen']) {
+            this.state.player[key] = Math.max(0, Math.min(max, this.state.player[key]));
+        }
+        // 隐藏数值
+        this.state.player.guilt = Math.max(0, Math.min(HIDDEN_STATS.guiltMax, this.state.player.guilt));
+        this.state.player.favor = Math.max(0, Math.min(HIDDEN_STATS.favorMax, this.state.player.favor));
+    },
+
+    // 检查结局
+    checkEnding() {
+        const p = this.state.player;
+
+        // 双规结局：廉洁归零 + 高职级
+        if (p.cln <= 5 && p.rankId >= 6) {
+            this.endGame(ENDING.GRAND_CORRUPTION);
+            return true;
+        }
+        // 落马结局：廉洁低
+        if (p.cln <= 10 && p.rankId >= 3) {
+            this.endGame(ENDING.FALLEN);
+            return true;
+        }
+        // 因公殉职：低健康度 + 高强度（年龄+口碑综合）
+        if (p.age >= 50 && p.rep <= 8 && Math.random() < 0.05) {
+            this.endGame(ENDING.ACCIDENT_DEATH);
+            return true;
+        }
+        // 退休结局
+        if (p.age >= TIME_CFG.retireAge) {
+            this.handleRetirement();
+            return true;
+        }
+        // 隐藏结局
+        if (p.perf >= 100 && p.rel >= 100 && p.rep >= 100 && p.cln >= 100 && p.sen >= 200 && p.rankId >= 14) {
+            this.endGame(ENDING.SECRET_UNIVERSE);
+            return true;
+        }
+        return false;
+    },
+
+    // 退休判定
+    handleRetirement() {
+        const p = this.state.player;
+
+        if (p.cln >= 70 && p.rep >= 50 && this.state.goodDeedCount > 5) {
+            // 平安着陆
+            if (p.rankId >= 10) {
+                this.endGame(ENDING.RETIRED_PEACEFUL);
+            } else if (p.rankId >= 3) {
+                // 中层有功劳，但职位一般
+                this.endGame(ENDING.RETIRED_PEACEFUL);
+            } else {
+                this.endGame(ENDING.MEDIOCRE);
+            }
+        } else if (p.cln >= 50) {
+            // 勉强退休
+            this.endGame(ENDING.MEDIOCRE);
+        } else if (p.cln < 30) {
+            // 退休前被查
+            this.endGame(ENDING.GRAND_CORRUPTION);
+        } else {
+            this.endGame(ENDING.MEDIOCRE);
+        }
+    },
+
+    // 检查晋升
+    async checkPromotion() {
+        const p = this.state.player;
+        const currentRank = RANKS[p.rankId];
+        const nextRank = RANKS[p.rankId + 1] || SECRET_RANK;
+
+        // 隐藏结局需要满级后判断
+        if (p.rankId >= RANKS.length - 1) {
+            if (p.perf >= SECRET_RANK.minPerf && p.rel >= SECRET_RANK.minRel &&
+                p.rep >= SECRET_RANK.minRep && p.cln >= SECRET_RANK.minCln &&
+                p.sen >= SECRET_RANK.minSen) {
+                this.endGame(ENDING.SECRET_UNIVERSE);
+            } else {
+                this.endGame(ENDING.CLIMB_TOP);
+            }
+            return;
+        }
+
+        // AI 决定晋升
+        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
+
+        if (useAI) {
+            try {
+                this.renderPromotionLoading();
+                const decision = await AIProvider.generatePromotion(this.state);
+
+                this.state.pendingPromotion = false;
+
+                if (decision.promote) {
+                    this.renderPromotionScene(decision);
+                } else {
+                    this.renderPromotionRejection(decision);
+                }
+                return;
+            } catch (e) {
+                console.warn('AI 晋升评估失败，使用本地:', e.message);
+                // 降级到本地逻辑
+            }
+        }
+
+        // 本地晋升逻辑（属性阈值）
+        const ease = this.state.diffConfig.promotionEase;
+        const meets = (val, req) => val >= req * ease;
+        const canPromote = meets(p.perf, nextRank.minPerf) &&
+                          meets(p.rel, nextRank.minRel) &&
+                          meets(p.rep, nextRank.minRep) &&
+                          meets(p.sen, nextRank.minSen) &&
+                          meets(p.cln, nextRank.minCln);
+
+        if (canPromote) {
+            this.promote();
+        } else {
+            this.log('⚠ 晋升考核未通过：您仍需努力');
+            this.state.pendingPromotion = false;
+            setTimeout(() => this.nextTurn(), 300);
+        }
+    },
+
+    // 渲染晋升 loading
+    renderPromotionLoading() {
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = getLocationByRank(this.state.player.rankId);
+        document.getElementById('event-title').textContent = '组织考核中...';
+        document.getElementById('event-desc').innerHTML =
+            '<p style="color:#d4af37; text-align:center; padding: 40px 0;">🏛 AI 正在模拟组织部的综合评估...</p>';
+        document.getElementById('event-choices').innerHTML = '';
+        this.renderStats();
+        this.renderPlayerInfo();
+    },
+
+    // 渲染晋升场景（AI 同意）
+    renderPromotionScene(decision) {
+        const p = this.state.player;
+        const newRankId = Math.min(decision.newRankId || (p.rankId + 1), RANKS.length - 1);
+        const newRank = RANKS[newRankId];
+        const oldRank = RANKS[p.rankId];
+
+        // 直接晋升（在玩家选择后）
+        // 先展示场景，玩家选择后再晋升
+        const choices = decision.options.map((opt, i) => ({
+            text: opt.text,
+            effects: opt.effects,
+            action: opt.action || (i === 0 ? 'accept' : i === 1 ? 'negotiate' : 'decline'),
+            newRankId: newRankId,
+        }));
+
+        const html = `<div class="promotion-scene">
+            <div class="promotion-leader">
+                <div class="leader-portrait">🏛</div>
+                <div class="leader-speech">${decision.leaderStatement || '组织上经过综合考虑...'}</div>
+            </div>
+            <div class="promotion-scene-desc">
+                ${decision.reason || ''}
+            </div>
+            <div class="promotion-target">
+                <div class="promotion-arrow">
+                    <span class="rank-from">${oldRank.name}</span>
+                    <span class="arrow">→</span>
+                    <span class="rank-to">${newRank.name}</span>
+                </div>
+            </div>
+        </div>`;
+
+        // 复用普通事件渲染
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = '组织部';
+        document.getElementById('event-title').textContent = '🎉 晋升谈话：' + newRank.name;
+        document.getElementById('event-desc').innerHTML = html;
+        const choicesDiv = document.getElementById('event-choices');
+        choicesDiv.innerHTML = '';
+
+        choices.forEach((choice, idx) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerHTML = '<div>' + String.fromCharCode(65 + idx) + '. ' + choice.text + '</div>';
+            btn.addEventListener('click', () => {
+                // 应用效果
+                if (choice.effects) {
+                    for (const [k, v] of Object.entries(choice.effects)) {
+                        if (k in p) p[k] += v;
+                    }
+                }
+                p.rankId = choice.newRankId;
+                this.clampStats();
+                this.log('🎉 晋升成功：' + oldRank.name + ' → ' + newRank.name + '！');
+                this.state.recentEvents.justPromoted = true;
+                this.state._promotionFlagTurn = p.turn;
+                // 显示履新场景
+                this.showNewPostEvent(newRank, choice);
+            });
+            choicesDiv.appendChild(btn);
+        });
+
+        this.renderStats();
+        this.renderPlayerInfo();
+        this.renderPromotion();
+    },
+
+    // 渲染晋升拒绝场景
+    renderPromotionRejection(decision) {
+        this.log('⚠ 晋升考核未通过：' + (decision.reason || '继续努力'));
+        this.state.pendingPromotion = false;
+
+        const html = `<div class="promotion-rejection">
+            <div class="rejection-icon">📋</div>
+            <div class="rejection-text">
+                <h3>暂缓提拔</h3>
+                <p>${decision.reason || '组织上认为还需要再考察一段时间。'}</p>
+                ${decision.leaderStatement ? '<p class="leader-quote">"' + decision.leaderStatement + '"</p>' : ''}
+            </div>
+        </div>`;
+
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = '组织部';
+        document.getElementById('event-title').textContent = '📋 晋升考核未通过';
+        document.getElementById('event-desc').innerHTML = html;
+        document.getElementById('event-choices').innerHTML =
+            '<button class="choice-btn" id="promotion-continue"><div>A. 继续努力</div></button>';
+
+        document.getElementById('promotion-continue').addEventListener('click', () => {
+            this.renderStats();
+            this.renderPlayerInfo();
+            this.renderPromotion();
+            setTimeout(() => this.nextTurn(), 300);
+        });
+    },
+
+    // 履新场景（晋升后第一回合）
+    showNewPostEvent(newRank, choice) {
+        const html = `<div class="new-post">
+            <div class="new-post-icon">🎉</div>
+            <h2>履新第一天</h2>
+            <p>你正式上任 <b>${newRank.name}</b>。</p>
+            <p>${newRank.desc}</p>
+            <p style="color:#d4af37; font-style:italic; margin-top: 15px;">前任秘书端着茶杯过来："领导，您的第一件事是？"</p>
+        </div>`;
+
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = newRank.name + '办公室';
+        document.getElementById('event-title').textContent = '🎉 履新：' + newRank.name;
+        document.getElementById('event-desc').innerHTML = html;
+        document.getElementById('event-choices').innerHTML = '';
+
+        const newPostChoices = [
+            { text: '【务实】先看文件，了解分管工作', effects: { perf: 5, rep: 3, rel: 1 } },
+            { text: '【拉关系】请办公室同事吃顿饭', effects: { rel: 8, cln: -2 } },
+            { text: '【表态】在班子会上发言表忠心', effects: { perf: 3, guilt: 4 } },
+        ];
+
+        newPostChoices.forEach((c, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerHTML = '<div>' + String.fromCharCode(65 + i) + '. ' + c.text + '</div>';
+            btn.addEventListener('click', () => {
+                if (c.effects) {
+                    for (const [k, v] of Object.entries(c.effects)) {
+                        if (k in this.state.player) this.state.player[k] += v;
+                    }
+                }
+                this.clampStats();
+                this.renderStats();
+                this.renderPlayerInfo();
+                this.renderPromotion();
+                setTimeout(() => this.nextTurn(), 300);
+            });
+            document.getElementById('event-choices').appendChild(btn);
+        });
+    },
+
+    // 晋升
+    async promote() {
+        const p = this.state.player;
+        const oldRank = RANKS[p.rankId];
+        const newRank = RANKS[p.rankId + 1] || SECRET_RANK;
+
+        p.rankId++;
+        this.log(`🎉 晋升成功：${oldRank.name} → ${newRank.name}！`);
+        this.state.pendingPromotion = false;
+
+        // 显示晋升庆祝事件
+        const celebrateEvent = {
+            title: '晋升通知',
+            desc: `恭喜！您已晋升为 <b>${newRank.name}</b>。<br><br><span class="quote">${newRank.desc}</span><br><br>愿您不忘初心，继续前进。`,
+            choices: [
+                { text: '感谢组织培养，继续努力', effects: { cln: 2, rel: 2 } },
+                { text: '勤勉工作，不负重托', effects: { perf: 3, rep: 2 } },
+                { text: '请同事们吃一顿庆祝', effects: { rel: 5, cln: -1 } },
+            ]
+        };
+
+        this.renderStats();
+        this.renderPlayerInfo();
+        this.renderPromotion();
+        this.renderEvent(celebrateEvent);
+    },
+
+    // 结束游戏
+    endGame(endingKey) {
+        this.state.ending = endingKey;
+        const ending = ENDING_TEXTS[endingKey];
+
+        document.getElementById('ending-title').textContent = ending.title;
+        document.getElementById('ending-subtitle').textContent = ending.subtitle;
+        document.getElementById('ending-summary').innerHTML = this.buildEndingSummary();
+        document.getElementById('ending-stats').innerHTML = this.buildEndingStats();
+        document.getElementById('ending-flavor').innerHTML = ending.flavor.replace(/\n/g, '<br>');
+
+        this.showScreen('ending-screen');
+    },
+
+    buildEndingSummary() {
+        const p = this.state.player;
+        const rank = RANKS[p.rankId];
+        return `
+            <p><b>${p.name}</b>，${this.state.difficulty === 'hard' ? '艰难地' : ''}走完了${p.age - TIME_CFG.startAge}年的仕途生涯。</p>
+            <p>最终职级：<b>${rank.name}</b></p>
+            <p>${rank.desc}</p>
+            <p style="margin-top:15px; color:#d4af37;"><i>${this.getFinalQuote()}</i></p>
+        `;
+    },
+
+    buildEndingStats() {
+        const p = this.state.player;
+        return `
+            政绩：${p.perf} ｜ 人脉：${p.rel} ｜ 口碑：${p.rep}<br>
+            廉洁：${p.cln} ｜ 资历：${p.sen}<br>
+            <span style="font-size:13px; color:#888;">累计善行：${this.state.goodDeedCount} ｜ 累计失足：${this.state.corruptionCount}</span>
+        `;
+    },
+
+    getFinalQuote() {
+        const p = this.state.player;
+        const e = this.state.ending;
+        if (e === ENDING.CLIMB_TOP) return '"一览众山小"';
+        if (e === ENDING.GRAND_CORRUPTION) return '"机关算尽太聪明，反误了卿卿性命"';
+        if (e === ENDING.RETIRED_PEACEFUL) return '"行到水穷处，坐看云起时"';
+        if (e === ENDING.MEDIOCRE) return '"采菊东篱下，悠然见南山"';
+        if (e === ENDING.RESIGNED) return '"仰天大笑出门去"';
+        if (e === ENDING.SECRET_UNIVERSE) return '"欲与天公试比高"';
+        if (e === ENDING.ACCIDENT_DEATH) return '"出师未捷身先死"';
+        if (e === ENDING.DISCIPLINED) return '"曾经沧海难为水"';
+        if (e === ENDING.FALLEN) return '"一失足成千古恨"';
+        return '';
+    },
+
+    // 渲染属性
+    renderStats() {
+        const p = this.state.player;
+        const stats = ['perf', 'rel', 'rep', 'cln', 'sen'];
+        const max = this.state.diffConfig.statMax;
+        stats.forEach(s => {
+            document.getElementById(`stat-${s}`).textContent = p[s];
+            document.getElementById(`bar-${s}`).style.width = `${(p[s] / max) * 100}%`;
+        });
+        this.renderAlert();
+    },
+
+    renderAlert() {
+        const p = this.state.player;
+        const alerts = [];
+        if (p.cln < 30) alerts.push('廉洁指标过低，注意风险！');
+        if (p.rep < 20) alerts.push('群众口碑崩盘，可能被举报');
+        if (p.sen > 80) alerts.push('资历深厚，晋升机会即将到来');
+        if (p.perf > 80) alerts.push('政绩突出，组织上正在关注');
+        if (this.state.corruptionCount > 5) alerts.push(`已累计 ${this.state.corruptionCount} 次违规行为`);
+
+        const alertSection = document.getElementById('alert-section');
+        const alertText = document.getElementById('alert-text');
+        if (alerts.length > 0) {
+            alertSection.style.display = 'block';
+            alertText.innerHTML = alerts.map(a => `<div>• ${a}</div>`).join('');
+        } else {
+            alertSection.style.display = 'none';
+        }
+    },
+
+    renderPlayerInfo() {
+        const p = this.state.player;
+        document.getElementById('display-name').textContent = p.name;
+        document.getElementById('display-title').textContent = RANKS[p.rankId].name;
+        document.getElementById('display-age').textContent = `${p.age}岁`;
+        document.getElementById('display-term').textContent = `第${Math.floor(p.turn / TIME_CFG.turnsPerYear) + 1}任期`;
+    },
+
+    renderLog() {
+        const logList = document.getElementById('log-list');
+        logList.innerHTML = this.state.log.slice(0, 20).map(l =>
+            `<li><span style="color:#888; font-size:11px;">[${l.time}]</span> ${l.text}</li>`
+        ).join('');
+    },
+
+    renderContacts() {
+        const list = document.getElementById('contacts-list');
+        let html = '';
+
+        // 贵人（优先显示）
+        if (this.state.mentors && this.state.mentors.length > 0) {
+            html += '<li style="list-style:none; padding: 8px 0; color:#d4af37; font-weight:bold; border-bottom: 1px solid #333;">🤝 贵人</li>';
+            this.state.mentors.forEach(m => {
+                let statusClass = 'neutral';
+                let statusText = '冷淡';
+                if (m.favor >= 70) { statusClass = 'friendly'; statusText = '亲近'; }
+                else if (m.favor >= 40) { statusClass = 'neutral'; statusText = '一般'; }
+                else { statusClass = 'hostile'; statusText = '疏远'; }
+
+                const tierLabel = { low: '基层', high: '关键', very_high: '省级', legendary: '传说' }[m.tier] || '普通';
+
+                html += `<li style="background: rgba(212, 175, 55, 0.05); padding: 6px; border-radius: 3px; margin: 3px 0;">
+                    <div>${m.icon} <b>${m.name}</b> <span style="color:#888; font-size:11px;">[${tierLabel}]</span></div>
+                    <div style="color:#888; font-size:11px; margin: 2px 0;">${m.title}</div>
+                    <span class="contact-status ${statusClass}" style="font-size:11px;">${statusText} ${m.favor}/100</span>
+                </li>`;
+            });
+            html += '<li style="list-style:none; padding: 5px 0; color:#888; font-size:11px;">— 普通关系 —</li>';
+        }
+
+        // 普通联系人
+        html += this.state.contacts.map(c => {
+            let statusClass = 'neutral';
+            let statusText = '中立';
+            if (c.currentRel >= 70) { statusClass = 'friendly'; statusText = '友好'; }
+            else if (c.currentRel <= 30) { statusClass = 'hostile'; statusText = '敌对'; }
+
+            return `<li>
+                ${c.name} <span style="color:#888">(${c.role})</span>
+                <span class="contact-status ${statusClass}">${statusText} ${c.currentRel}</span>
+            </li>`;
+        }).join('');
+
+        list.innerHTML = html;
+    },
+
+    renderPromotion() {
+        const p = this.state.player;
+        const current = RANKS[p.rankId];
+        const next = RANKS[p.rankId + 1] || SECRET_RANK;
+        const ease = this.state.diffConfig.promotionEase;
+
+        const checkReq = (val, req) => {
+            const actual = req * ease;
+            const met = val >= actual;
+            return `<li class="${met ? 'met' : 'unmet'}">
+                ${met ? '✓' : '✗'} 需要 ${actual}，当前 ${val}
+            </li>`;
+        };
+
+        document.getElementById('promotion-info').innerHTML = `
+            <div class="promotion-current">
+                <h4>当前：${current.name}</h4>
+                <p style="color:#ccc; font-size:13px;">${current.desc}</p>
+                <p style="color:#d4af37; margin-top:5px;">月薪：¥${current.salary.toLocaleString()}</p>
+            </div>
+            <div class="promotion-next">
+                <h4>下一级：${next.name}</h4>
+                <p style="color:#ccc; font-size:13px;">${next.desc}</p>
+                <ul class="promotion-requirements">
+                    ${checkReq(p.perf, next.minPerf).replace('需要', '政绩')}
+                    ${checkReq(p.rel, next.minRel).replace('需要', '人脉')}
+                    ${checkReq(p.rep, next.minRep).replace('需要', '口碑')}
+                    ${checkReq(p.sen, next.minSen).replace('需要', '资历')}
+                    ${checkReq(p.cln, next.minCln).replace('需要', '廉洁')}
+                </ul>
+                ${this.state.pendingPromotion ?
+                    `<p style="margin-top:10px; color:#d4af37;">⚡ 即将进行晋升考核</p>` :
+                    `<p style="margin-top:10px; color:#888;">下次考核：第 ${Math.ceil((p.turn + 1) / TIME_CFG.promotionInterval) * TIME_CFG.promotionInterval} 回合</p>`
+                }
+            </div>
+        `;
+    },
+
+    renderAll() {
+        this.renderStats();
+        this.renderPlayerInfo();
+        this.renderLog();
+        this.renderContacts();
+        this.renderPromotion();
+        this.renderAlert();
+    },
+
+    // 切换标签
+    switchTab(tabName) {
+        document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+        document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+        document.querySelector(`[data-tab="${tabName}"]`).classList.add('active');
+        document.getElementById(`tab-${tabName}`).classList.add('active');
+    },
+
+    // 帮助
+    showHelp() { document.getElementById('help-modal').classList.add('active'); },
+    hideHelp() { document.getElementById('help-modal').classList.remove('active'); },
+
+    // 重新开始
+    restart() {
+        this.showScreen('title-screen');
+    },
+
+    // 保存
+    save() {
+        if (!this.state) return;
+        try {
+            localStorage.setItem('guanchang_save', JSON.stringify(this.state));
+            alert('✅ 进度已保存');
+        } catch (e) {
+            alert('❌ 保存失败：' + e.message);
+        }
+    },
+
+    // 加载（未在 UI 暴露，但保留接口）
+    load() {
+        try {
+            const data = localStorage.getItem('guanchang_save');
+            if (data) {
+                this.state = JSON.parse(data);
+                this.showScreen('game-screen');
+                this.renderAll();
+                return true;
+            }
+        } catch (e) {
+            console.error('Load failed:', e);
+        }
+        return false;
+    },
+};
+
+// 启动游戏
+document.addEventListener('DOMContentLoaded', () => Game.init());
