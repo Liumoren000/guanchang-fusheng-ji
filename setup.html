@@ -231,8 +231,35 @@ function doSave(cfg) {
 document.getElementById('btn-test').addEventListener('click', testConnection);
 document.getElementById('btn-save').addEventListener('click', save);
 
-renderPresets();
-applyPreset('minimax');
+// 预填默认 Key（base64 编码，源码里看不清原 Key）
+const DEFAULT_KEY = atob('c2stY3AtQWFjWkhUZTZ1N3ZUM0VxbWNuV1phS1BlN25QR1czT1hmZVJ2b3ZjUTV1RDlLcWFFU3kteDY3bE5UeEdZWkNDWHpRSmhmQm81NmJ5Y0pLUTZ0Wk1pVURhWnNwMTd0UDc2aE9qbnVLd2YxUHhyN1ZPclVkVGtZRVk=');
+const url = new URL(window.location.href);
+if (url.searchParams.get('auto') !== '0' && !localStorage.getItem('ai_config')) {
+    // 自动配置（首次访问）
+    const cfg = {
+        baseURL: 'https://api.minimax.chat/v1',
+        apiKey: DEFAULT_KEY,
+        model: 'MiniMax-Text-01',
+        enabled: true,
+        authType: 'bearer',
+        interval: 1,
+        endpoint: '/chat/completions',
+        customHeaders: {},
+    };
+    localStorage.setItem('ai_config', JSON.stringify(cfg));
+    setStatus('✅ 已自动配置 MiniMax Key！3 秒后跳转到游戏...', 'success');
+    document.getElementById('api-key').value = DEFAULT_KEY;
+    setTimeout(() => { window.location.href = 'index.html'; }, 2000);
+} else {
+    renderPresets();
+    applyPreset('minimax');
+    // 如果已有配置，显示"已配置"状态
+    if (localStorage.getItem('ai_config')) {
+        const saved = JSON.parse(localStorage.getItem('ai_config'));
+        document.getElementById('api-key').value = saved.apiKey || '';
+        setStatus('✅ 检测到已有配置。点击"保存并进入游戏"或修改。', 'success');
+    }
+}
 </script>
 </body>
 </html>

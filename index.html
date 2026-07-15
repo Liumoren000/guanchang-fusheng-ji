@@ -295,7 +295,23 @@
         </div>
     </div>
 
-    <script src="data.js"></script>
+    <script>
+    // 加载前先检查：首次访问自动跳 setup.html
+    (function() {
+        try {
+            if (!localStorage.getItem('ai_config') && !window.location.pathname.includes('setup.html')) {
+                // 用 sessionStorage 标记，避免循环
+                if (!sessionStorage.getItem('setup_checked')) {
+                    sessionStorage.setItem('setup_checked', '1');
+                    // 立即跳转，不渲染当前页
+                    document.documentElement.style.display = 'none';
+                    window.location.replace('setup.html?auto=1');
+                }
+            }
+        } catch (e) {}
+    })();
+</script>
+<script src="data.js"></script>
     <script src="events.js"></script>
     <script src="special.js"></script>
     <script src="ai.js"></script>

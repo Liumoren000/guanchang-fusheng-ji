@@ -126,5 +126,13 @@ npx http-server -p 8765
 ## ⚠️ 免责声明
 本游戏纯属虚构讽刺，所有事件均为创作，不代表现实。请勿对号入座。
 
+## 🔐 关于 API Key
+本仓库的 `setup.html` 里预填了一个 demo 用的 MiniMax API Key（base64 编码）。**仅供个人测试**。如果是公开部署，建议你：
+1. 改用你自己的 Key
+2. 或者删掉 `setup.html` 里的 `DEFAULT_KEY` 常量
+3. 或者把 `setup.html` 改成让玩家自己填
+
+> ⚠️ 警告：**不要把生产环境 Key 提交到公开仓库**。git 爬虫会扫到 base64 编码的 Key。
+
 ## 📜 License
 MIT
