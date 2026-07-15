@@ -17,6 +17,9 @@ const AIProvider = {
         stream: false,         // 是否流式响应
     },
 
+    // 创建时立即加载用户配置（从 localStorage）
+    init() { this.loadConfig(); },
+
     // 预设配置（快速切换常见 API）
     presets: {
         openai: {
@@ -1360,8 +1363,11 @@ const LocalEventSelector = {
 window.AIProvider = AIProvider;
 window.LocalEventSelector = LocalEventSelector;
 
-// 立即从 localStorage 加载用户配置
-try { AIProvider._autoLoad(); } catch (e) {}
+// 立即从 localStorage 加载用户配置（多种方式确保生效）
+try {
+    AIProvider.init();
+    AIProvider.loadConfig();  // 二次保险
+} catch (e) {}
 
 // 兼容旧名
 window.AI = AIProvider;
