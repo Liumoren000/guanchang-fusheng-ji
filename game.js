@@ -35,6 +35,16 @@ const Game = {
         }
         const cfg = AIProvider.config;
         console.log('[checkAIStatus] enabled:', cfg.enabled, 'key length:', cfg.apiKey?.length, 'baseURL:', cfg.baseURL);
+
+        // 检测 Key 长度异常：可能保存了 base64 字符串而不是解码后的 Key
+        if (cfg.apiKey && cfg.apiKey.length !== 125 && cfg.baseURL.includes('minimax')) {
+            console.warn('[checkAIStatus] Key 长度异常，疑似 base64 编码。强制重置...');
+            localStorage.removeItem('ai_config');
+            this.setAIStatus('error', '🔴 Key 异常，正在重置...');
+            setTimeout(() => { window.location.href = 'setup.html?auto=1'; }, 1500);
+            return;
+        }
+
         const badge = document.getElementById('ai-status-badge');
         const text = document.getElementById('ai-status-text');
         if (!badge || !text) return;
@@ -53,11 +63,11 @@ const Game = {
         this.setAIStatus('checking', '🟡 检测中...');
 
         this.pingAI().then(ok => {
-            if (this._aiWorking) return;  // 期间正在工作就不更新
+            if (this._aiWorking) return;
             if (ok) {
                 this.setAIStatus('online', '🟢 AI 在线');
             } else {
-                this.setAIStatus('error', '🔴 AI 异常');
+                this.setAIStatus('error', '🔴 AI 异常（HTTP 401 等）');
             }
         });
     },
