@@ -29,7 +29,12 @@ const Game = {
 
     // 检查 AI 状态
     checkAIStatus() {
+        // 强制重新 loadConfig（防止 cache）
+        if (typeof AIProvider !== 'undefined' && AIProvider.loadConfig) {
+            AIProvider.loadConfig();
+        }
         const cfg = AIProvider.config;
+        console.log('[checkAIStatus] enabled:', cfg.enabled, 'key length:', cfg.apiKey?.length, 'baseURL:', cfg.baseURL);
         const badge = document.getElementById('ai-status-badge');
         const text = document.getElementById('ai-status-text');
         if (!badge || !text) return;
