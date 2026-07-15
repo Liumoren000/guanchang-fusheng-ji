@@ -173,33 +173,54 @@ const AIProvider = {
 
     // 发送请求
     async call(messages, options = {}) {
-        if (!this.config.apiKey && this.config.authType !== 'none') {
+        if (!this.config.enabled || !this.config.apiKey) {
             throw new Error('未设置 API Key');
         }
-        const url = this.config.baseURL + this.config.endpoint;
-        const res = await fetch(url, {
-            method: 'POST',
-            headers: this.buildHeaders(),
-            body: JSON.stringify({
-                model: this.config.model,
-                messages,
-                temperature: options.temperature || 1.0,
-                max_tokens: options.max_tokens || 1500,
-                stream: this.config.stream || false,
-                ...options.extra,
-            }),
-        });
 
-        if (!res.ok) {
-            const errText = await res.text();
-            throw new Error(`HTTP ${res.status}: ${errText.substring(0, 300)}`);
+        // 通知状态：开始工作
+        if (typeof window !== 'undefined' && window.Game) {
+            window.Game._aiWorking = true;
+            window.Game.setAIStatus('working', '🔄 AI 工作中...');
         }
 
-        const data = await res.json();
-        if (!data.choices || data.choices.length === 0) {
-            throw new Error('API 返回空响应');
+        let success = false;
+        try {
+            const url = this.config.baseURL + this.config.endpoint;
+            const res = await fetch(url, {
+                method: 'POST',
+                headers: this.buildHeaders(),
+                body: JSON.stringify({
+                    model: this.config.model,
+                    messages,
+                    temperature: options.temperature || 1.0,
+                    max_tokens: options.max_tokens || 1500,
+                    stream: this.config.stream || false,
+                    ...options.extra,
+                }),
+            });
+
+            if (!res.ok) {
+                const errText = await res.text();
+                throw new Error(`HTTP ${res.status}: ${errText.substring(0, 300)}`);
+            }
+
+            const data = await res.json();
+            if (!data.choices || data.choices.length === 0) {
+                throw new Error('API 返回空响应');
+            }
+            success = true;
+            return data.choices[0].message.content;
+        } finally {
+            // 通知状态：结束工作
+            if (typeof window !== 'undefined' && window.Game) {
+                window.Game._aiWorking = false;
+                if (success) {
+                    window.Game.setAIStatus('online', '🟢 AI 在线');
+                } else {
+                    window.Game.setAIStatus('error', '🔴 AI 异常');
+                }
+            }
         }
-        return data.choices[0].message.content;
     },
 
     // ============ 事件生成 ============

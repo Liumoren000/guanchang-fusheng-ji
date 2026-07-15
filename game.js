@@ -9,6 +9,83 @@ const Game = {
     init() {
         this.bindUI();
         this.showScreen('title-screen');
+        this.startAIStatusMonitor();
+    },
+
+    // 启动 AI 状态监控
+    startAIStatusMonitor() {
+        // 初始状态
+        this.checkAIStatus();
+
+        // 30 秒自动 ping 一次
+        setInterval(() => this.checkAIStatus(), 30000);
+
+        // 徽章点击 → 打开 AI 设置
+        const badge = document.getElementById('ai-status-badge');
+        if (badge) {
+            badge.addEventListener('click', () => this.showAISettings());
+        }
+    },
+
+    // 检查 AI 状态
+    checkAIStatus() {
+        const cfg = AIProvider.config;
+        const badge = document.getElementById('ai-status-badge');
+        const text = document.getElementById('ai-status-text');
+        if (!badge || !text) return;
+
+        if (!cfg.apiKey || cfg.authType === 'none') {
+            this.setAIStatus('offline', '⚪ AI 离线（本地事件）');
+            return;
+        }
+
+        if (this._aiWorking) {
+            this.setAIStatus('working', '🔄 AI 工作中...');
+            return;
+        }
+
+        // 显示"已配置"，再后台 ping
+        this.setAIStatus('checking', '🟡 检测中...');
+
+        this.pingAI().then(ok => {
+            if (this._aiWorking) return;  // 期间正在工作就不更新
+            if (ok) {
+                this.setAIStatus('online', '🟢 AI 在线');
+            } else {
+                this.setAIStatus('error', '🔴 AI 异常');
+            }
+        });
+    },
+
+    // 轻量级 ping：发一个非常短的请求
+    async pingAI() {
+        try {
+            const text = await AIProvider.call(
+                [{ role: 'user', content: 'hi' }],
+                { max_tokens: 5 }
+            );
+            return !!text;
+        } catch (e) {
+            return false;
+        }
+    },
+
+    // 设置状态
+    setAIStatus(state, label) {
+        const badge = document.getElementById('ai-status-badge');
+        const text = document.getElementById('ai-status-text');
+        if (!badge || !text) return;
+        badge.className = 'ai-status-badge state-' + state;
+        text.textContent = label;
+        // 设置 title（hover 提示）
+        const titles = {
+            offline: 'AI 未启用或无 Key，正在使用本地事件库',
+            checking: '正在检测 AI 连接...',
+            online: 'AI 已连接 MiniMax，所有事件由 AI 实时生成',
+            error: 'AI 连接失败，点击重试或检查 Key',
+            working: 'AI 正在生成事件...',
+        };
+        badge.title = titles[state] || label;
     },
 
     // 绑定 UI 事件
@@ -157,12 +234,6 @@ const Game = {
         } else {
             this.setAIStatus('❌ ' + result.error, 'error');
         }
-    },
-
-    setAIStatus(text, type) {
-        const status = document.getElementById('ai-status');
-        status.textContent = text;
-        status.className = 'ai-status ' + (type || '');
     },
 
     // 切换屏幕
@@ -1261,4 +1332,8 @@ const Game = {
 };
 
 // 启动游戏
-document.addEventListener('DOMContentLoaded', () => Game.init());
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', () => Game.init());
+} else {
+    Game.init();
+}
