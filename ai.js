@@ -94,6 +94,9 @@ const AIProvider = {
         }
     },
 
+    // 立即加载用户配置
+    _autoLoad() { this.loadConfig(); },
+
     // 保存配置
     saveConfig() {
         try {
@@ -1356,3 +1359,9 @@ const LocalEventSelector = {
 // 导出
 window.AIProvider = AIProvider;
 window.LocalEventSelector = LocalEventSelector;
+
+// 立即从 localStorage 加载用户配置
+try { AIProvider._autoLoad(); } catch (e) {}
+
+// 兼容旧名
+window.AI = AIProvider;
