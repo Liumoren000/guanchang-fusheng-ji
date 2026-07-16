@@ -3,44 +3,43 @@
 // =====================================================
 
 // 职位体系（从低到高）
-// 27 级映射：参照《公务员法》职务级别
-// 难度递增：基层 90% → 省部 40% → 国家级 5%
-// 已优化：22岁到60岁期间能升到正省（接近现实晋升速度）
+// 严格按《公务员法》27 级职务级别映射
+// 国家级正职（主席、总理）：1-3 级
+// 省部级正职：4-5 级
+// 省部级副职：5-6 级
+// 厅局级正职：6-7 级
+// 厅局级副职：7-8 级
+// 县处级正职：7-8 级
+// 县处级副职：8-9 级
+// 乡科级正职：9-10 级
+// 乡科级副职：10-11 级
+// 科员：12-16 级
+// 办事员：27 级
 const RANKS = [
-    { id: 0, name: '科员',          level: 12, minPerf: 0,  minRel: 0,  minRep: 0,  minSen: 0,  minCln: 0,  baseChance: 0.95, desc: '刚入职的小透明，每天的工作就是倒水、印文件、贴发票。', salary: 3000 },
-    { id: 1, name: '副科长',        level: 11, minPerf: 22, minRel: 12, minRep: 12, minSen: 5,  minCln: 25, baseChance: 0.90, desc: '有了点权力，开始有人叫你"领导"。虽然管的就三个人。', salary: 4500 },
-    { id: 2, name: '科长',          level: 10, minPerf: 35, minRel: 25, minRep: 25, minSen: 12, minCln: 35, baseChance: 0.85, desc: '签字笔换成了红笔，但用得最多的还是圆珠笔——批条子用。', salary: 6000 },
-    { id: 3, name: '副处长',        level: 9,  minPerf: 45, minRel: 35, minRep: 32, minSen: 22, minCln: 40, baseChance: 0.75, desc: '开始出席一些会议，并学会在会议上"适时点头"。', salary: 8000 },
-    { id: 4, name: '处长',          level: 8,  minPerf: 55, minRel: 45, minRep: 42, minSen: 34, minCln: 45, baseChance: 0.65, desc: '办公室换成了套间，门口多了一块写着名字的铭牌。', salary: 10000 },
-    { id: 5, name: '副局长',        level: 8,  minPerf: 60, minRel: 52, minRep: 50, minSen: 48, minCln: 50, baseChance: 0.55, desc: '名片开始变厚，车子开始换新，下属开始敬你三分。', salary: 13000 },
-    { id: 6, name: '局长',          level: 7,  minPerf: 65, minRel: 60, minRep: 58, minSen: 62, minCln: 52, baseChance: 0.45, desc: '签批过的文件能装满一节火车皮，但你已经懒得看了。', salary: 16000 },
-    { id: 7, name: '副市长',        level: 7,  minPerf: 70, minRel: 68, minRep: 64, minSen: 78, minCln: 55, baseChance: 0.35, desc: '开始上电视了。每次出镜前都要换三套衣服。', salary: 20000 },
-    { id: 8, name: '市长',          level: 6,  minPerf: 73, minRel: 74, minRep: 70, minSen: 94, minCln: 58, baseChance: 0.25, desc: '全市的事都得你点头，但具体啥事你也不太清楚。', salary: 25000 },
-    { id: 9, name: '副省长',        level: 5,  minPerf: 78, minRel: 80, minRep: 75, minSen: 110, minCln: 60, baseChance: 0.18, desc: '飞机坐头等舱了，但是没人告诉你头等舱的盒饭也这么难吃。', salary: 32000 },
-    { id: 10, name: '省长',         level: 5,  minPerf: 82, minRel: 86, minRep: 80, minSen: 128, minCln: 64, baseChance: 0.12, desc: '每天看 800 份报告，看完就忘。秘书比你还了解你。', salary: 40000 },
-    { id: 11, name: '副部长',       level: 4,  minPerf: 85, minRel: 90, minRep: 85, minSen: 144, minCln: 68, baseChance: 0.08, desc: '你开始出现在京城一些神秘的会议里，并学会了微笑不说话。', salary: 50000 },
-    { id: 12, name: '部长',         level: 3,  minPerf: 88, minRel: 94, minRep: 89, minSen: 158, minCln: 72, baseChance: 0.05, desc: '签字的笔是特制的，握笔的姿势也会被新闻联播拍到。', salary: 65000 },
-    { id: 13, name: '副总理',       level: 2,  minPerf: 90, minRel: 96, minRep: 92, minSen: 170, minCln: 75, baseChance: 0.03, desc: '你发现，你的一个决定能让一千万人的早餐吃什么。', salary: 80000 },
-    { id: 14, name: '总理',         level: 1,  minPerf: 92, minRel: 98, minRep: 95, minSen: 180, minCln: 78, baseChance: 0.02, desc: '你以为到这里就到顶了？天真。彩蛋在后面。', salary: 100000 },
+    { id: 0,  name: '办事员',        level: 14, minPerf: 0,  minRel: 0,  minRep: 0,  minSen: 0,  minCln: 0,  baseChance: 0.98, desc: '最底层的存在。端茶倒水、整理档案、跑腿送文件。你的名字很少出现在文件上。', salary: 2500 },
+    { id: 1,  name: '科员',          level: 12, minPerf: 18, minRel: 10, minRep: 10, minSen: 4,  minCln: 22, baseChance: 0.95, desc: '刚入职的小透明，开始做具体业务。倒水、印文件、贴发票是你的日常。', salary: 3200 },
+    { id: 2,  name: '副科长',        level: 11, minPerf: 25, minRel: 14, minRep: 14, minSen: 8,  minCln: 28, baseChance: 0.90, desc: '有了点权力，开始有人叫你"领导"。虽然管的就三个人。', salary: 4500 },
+    { id: 3,  name: '科长',          level: 10, minPerf: 35, minRel: 25, minRep: 25, minSen: 14, minCln: 35, baseChance: 0.85, desc: '签字笔换成了红笔，但用得最多的还是圆珠笔——批条子用。乡科级正职。', salary: 6000 },
+    { id: 4,  name: '副处长',        level: 9,  minPerf: 45, minRel: 35, minRep: 32, minSen: 24, minCln: 40, baseChance: 0.75, desc: '开始出席一些会议，并学会在会议上"适时点头"。县处级副职。', salary: 8000 },
+    { id: 5,  name: '处长',          level: 8,  minPerf: 55, minRel: 45, minRep: 42, minSen: 38, minCln: 45, baseChance: 0.65, desc: '办公室换成了套间，门口多了一块写着名字的铭牌。县处级正职。', salary: 10000 },
+    { id: 6,  name: '副局长',        level: 8,  minPerf: 60, minRel: 52, minRep: 50, minSen: 52, minCln: 50, baseChance: 0.55, desc: '名片开始变厚，车子开始换新，下属开始敬你三分。厅局级副职。', salary: 13000 },
+    { id: 7,  name: '局长',          level: 7,  minPerf: 65, minRel: 60, minRep: 58, minSen: 66, minCln: 52, baseChance: 0.45, desc: '签批过的文件能装满一节火车皮，但你已经懒得看了。厅局级正职。', salary: 16000 },
+    { id: 8,  name: '副市长',        level: 7,  minPerf: 70, minRel: 68, minRep: 64, minSen: 82, minCln: 55, baseChance: 0.35, desc: '开始上电视了。每次出镜前都要换三套衣服。厅局级副职（地级市）。', salary: 20000 },
+    { id: 9,  name: '市长',          level: 6,  minPerf: 73, minRel: 74, minRep: 70, minSen: 98, minCln: 58, baseChance: 0.25, desc: '全市的事都得你点头，但具体啥事你也不太清楚。地级市正职。', salary: 25000 },
+    { id: 10, name: '副省长',        level: 5,  minPerf: 78, minRel: 80, minRep: 75, minSen: 114, minCln: 60, baseChance: 0.18, desc: '飞机坐头等舱了，但是没人告诉你头等舱的盒饭也这么难吃。省部级副职。', salary: 32000 },
+    { id: 11, name: '省长',         level: 5,  minPerf: 82, minRel: 86, minRep: 80, minSen: 130, minCln: 64, baseChance: 0.13, desc: '每天看 800 份报告，看完就忘。秘书比你还了解你。省部级正职。', salary: 40000 },
+    { id: 12, name: '省委书记',       level: 4,  minPerf: 86, minRel: 90, minRep: 85, minSen: 144, minCln: 68, baseChance: 0.08, desc: '封疆大吏，省里的一把手。比省长高半级。中央委员的摇篮。', salary: 48000 },
+    { id: 13, name: '副部长',       level: 4,  minPerf: 85, minRel: 90, minRep: 85, minSen: 148, minCln: 68, baseChance: 0.06, desc: '你开始出现在京城一些神秘的会议里，并学会了微笑不说话。', salary: 55000 },
+    { id: 14, name: '部长',         level: 3,  minPerf: 88, minRel: 94, minRep: 89, minSen: 162, minCln: 72, baseChance: 0.04, desc: '签字的笔是特制的，握笔的姿势也会被新闻联播拍到。', salary: 68000 },
+    { id: 15, name: '副总理',       level: 2,  minPerf: 90, minRel: 96, minRep: 92, minSen: 172, minCln: 75, baseChance: 0.025, desc: '你发现，你的一个决定能让一千万人的早餐吃什么。', salary: 85000 },
+    { id: 16, name: '总理',         level: 1,  minPerf: 92, minRel: 98, minRep: 95, minSen: 182, minCln: 78, baseChance: 0.015, desc: '你以为到这里就到顶了？天真。彩蛋在后面。', salary: 100000 },
 ];
 
-// 职级难度说明（27级映射）
-// 国家级正职（主席、总理）：1-3级
-// 省部级正职：4-5级
-// 省部级副职：5-6级
-// 厅局级正职：6-7级
-// 厅局级副职：7-8级
-// 县处级正职：7-8级
-// 县处级副职：8-9级
-// 乡科级正职：9-10级
-// 乡科级副职：10-11级
-// 科员：12-16级
-
-// 隐藏职级（解锁条件极高）
+// 隐藏职级（解锁条件极高）—— 政治局常委 / 国家主席
 const SECRET_RANK = {
-    id: 15, name: '宇宙委书记',
+    id: 17, name: '政治局常委',
     minPerf: 100, minRel: 100, minRep: 100, minSen: 220, minCln: 100,
-    desc: '传说中突破了人类认知边界的终极位格。',
+    desc: '传说中突破了人类认知边界的终极位格。你的名字被写进了小学课本。',
     salary: 999999
 };
 

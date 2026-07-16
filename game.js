@@ -283,7 +283,7 @@ const Game = {
             opt.textContent = `${r.name}（level ${r.level}）`;
             sel.appendChild(opt);
         });
-        sel.value = '7';  // 默认副市长
+        sel.value = '9';  // 默认市长（厅局级正职）
 
         // 显示 modal
         document.getElementById('test-mode-modal').classList.add('active');
