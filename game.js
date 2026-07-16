@@ -1040,19 +1040,27 @@ const Game = {
             }
         }
 
-        // 本地晋升逻辑（属性阈值）
+        // 本地晋升逻辑（宽松规则）
         const ease = this.state.diffConfig.promotionEase;
-        const meets = (val, req) => val >= req * ease;
-        const canPromote = meets(p.perf, nextRank.minPerf) &&
-                          meets(p.rel, nextRank.minRel) &&
-                          meets(p.rep, nextRank.minRep) &&
-                          meets(p.sen, nextRank.minSen) &&
-                          meets(p.cln, nextRank.minCln);
+        const senPercent = Math.round((p.sen / nextRank.minSen) * 100);
+        // 资历 < 70% → 不可能
+        // 资历 >= 70% + 3 个维度达标 → 可以
+        // 资历 >= 100% + 5 个维度达标 → 稳
+        const dimCount = [p.perf >= nextRank.minPerf * ease, p.rel >= nextRank.minRel * ease, p.rep >= nextRank.minRep * ease, p.cln >= nextRank.minCln * ease].filter(Boolean).length;
+        const senOK = senPercent >= 70;
+        const canPromote = senOK && dimCount >= 3;
 
         if (canPromote) {
             this.promote();
         } else {
-            this.log('⚠ 晋升考核未通过：您仍需努力');
+            // 给出具体反馈：差在哪
+            const issues = [];
+            if (senPercent < 70) issues.push(`资历 ${senPercent}% (需 70%+)`);
+            if (p.perf < nextRank.minPerf * ease) issues.push(`政绩 -${Math.round(nextRank.minPerf * ease - p.perf)}`);
+            if (p.rel < nextRank.minRel * ease) issues.push(`人脉 -${Math.round(nextRank.minRel * ease - p.rel)}`);
+            if (p.rep < nextRank.minRep * ease) issues.push(`口碑 -${Math.round(nextRank.minRep * ease - p.rep)}`);
+            if (p.cln < nextRank.minCln * ease) issues.push(`廉洁 -${Math.round(nextRank.minCln * ease - p.cln)}`);
+            this.log('⚠ 晋升未通过：' + (issues.length ? issues.join('，') : '综合原因'));
             this.state.pendingPromotion = false;
             setTimeout(() => this.nextTurn(), 300);
         }
