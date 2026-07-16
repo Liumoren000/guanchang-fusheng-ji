@@ -818,35 +818,58 @@ this.state = {
         this.renderEvent(event);
     },
 
-    // 抽一个事件
+    // 抽一个事件（100% 走 AI）
     async fetchEvent() {
         const cfg = AIProvider.config;
-        const useAI = cfg.enabled && cfg.apiKey &&
-                      this.state.player.turn % (cfg.interval || 1) === 0;
+        const useAI = cfg.enabled && cfg.apiKey;
 
         if (useAI) {
             try {
-                // 检查缓存
-                const cached = AIProvider.checkCache(this.state);
-                if (cached) {
-                    return cached;
+                // 1. 查缓存（同状态 30 分钟内不重复生成）
+                const cacheKey = JSON.stringify({
+                    rank: this.state.player.rankId,
+                    age: Math.floor(this.state.player.age / 3) * 3,
+                    perf: Math.floor(this.state.player.perf / 20) * 20,
+                    guilt: Math.floor(this.state.player.guilt / 20) * 20,
+                    last3: this.state.eventHistory.slice(-3).map(e => e.title).join('|'),
+                });
+                if (AIProvider.eventCache && AIProvider.eventCache.has(cacheKey)) {
+                    const cached = AIProvider.eventCache.get(cacheKey);
+                    if (Date.now() - cached.ts < 30 * 60 * 1000) {
+                        return cached.event;
+                    }
                 }
 
-                // 调用 AI
+                // 2. 调 AI 生成
                 const event = await AIProvider.generateEvent(this.state);
 
-                // 缓存
-                AIProvider.writeCache(this.state, event);
+                // 3. 写缓存
+                if (AIProvider.eventCache) {
+                    AIProvider.eventCache.set(cacheKey, { event, ts: Date.now() });
+                }
 
                 return event;
             } catch (e) {
-                console.warn('AI 生成失败，回退到本地:', e.message);
+                console.warn('AI 生成失败，回退到 fallback:', e.message);
                 this._aiError = e.message;
             }
         }
 
-        // 本地智能选择
-        return LocalEventSelector.selectEvent(this.state);
+        // Fallback：使用本地种子事件
+        return this.getFallbackEvent();
+    },
+
+    // Fallback 事件（AI 不可用时）
+    getFallbackEvent() {
+        if (typeof EVENTS === 'undefined' || EVENTS.length === 0) {
+            return {
+                title: '→ 继续推进',
+                desc: '<p style="color:#888;">（AI 暂时不可用）</p>',
+                choices: [{ text: '继续', effects: { perf: 1 } }],
+            };
+        }
+        const fb = EVENTS.find(e => e.id === 'fallback_skip') || EVENTS[0];
+        return Object.assign({}, fb, { _isFallback: true });
     },
 
     // 渲染加载状态

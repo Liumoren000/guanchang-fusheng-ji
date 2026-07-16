@@ -920,6 +920,9 @@ ${usedTopics || '（无）'}
         return this.parseMeetingQTEResponse(text);
     },
 
+    // 事件缓存（避免短时间内重复生成）
+    eventCache: new Map(),
+
     // ============ 晋升评估：AI 决定是否晋升 + 生成场景 ============
     buildPromotionPrompt(gameState) {
         const p = gameState.player;
