@@ -789,6 +789,7 @@ const SpecialEvents = {
 
     endDataMagic(game, result) {
         let title, msg, effects = { guilt: result.guiltDelta, perf: result.perfDelta };
+        let disciplinaryBanner = '';
         if (result.count === 0) {
             title = '🤓 实干派';
             msg = '你选择如实上报。今年的考核结果不好看，但你的良心安稳。';
@@ -810,11 +811,31 @@ const SpecialEvents = {
         game.clampStats();
         game.log('📊 年终数据魔术：调整 ' + result.count + ' 项');
 
+        // 处分判定
+        if (result.count >= 5) {
+            game.recordDisciplinary('DATA_FAKE_EXTREME', '数据造假太过分，被巡视组盯上');
+        } else if (result.count >= 3) {
+            game.recordDisciplinary('DATA_FAKE_MANY', '数据造假被上级发现');
+        }
+
+        // 检查处分等级 → 触发中途结局
+        if (game.state.disciplinaryLevel >= 4) {
+            return;  // 已跳到结束画面
+        }
+
+        if (game.state.disciplinaryLevel >= 3) {
+            disciplinaryBanner = '<p style="margin-top:15px; padding:10px; background:rgba(255,107,107,0.15); border:1px solid #ff6b6b; border-radius:4px; color:#ff6b6b;">📋 严重警告：你因数据造假已被记过处分。处分等级：' +
+                (DISCIPLINARY?.LEVELS?.[game.state.disciplinaryLevel]?.name || '记大过') + '</p>';
+        } else if (game.state.disciplinaryLevel >= 2) {
+            disciplinaryBanner = '<p style="margin-top:15px; padding:10px; background:rgba(255,170,68,0.15); border:1px solid #ffaa44; border-radius:4px; color:#ffaa44;">📋 警告：你因数据造假已被记过。历史累积：' + game.state.disciplinaryHistory.length + ' 次</p>';
+        }
+
         if (!this._setBody(
             '<div class="ending-box-inner">' +
                 '<h2>' + title + '</h2>' +
                 '<p style="margin: 20px 0; color: #ccc; line-height: 1.8;">' + msg + '</p>' +
                 '<div class="effect-list">' + buildEffectList(effects) + '</div>' +
+                disciplinaryBanner +
                 '<button class="primary-btn" id="data-continue">继续</button>' +
             '</div>',
             game
@@ -915,6 +936,16 @@ const SpecialEvents = {
         game.clampStats();
         game.log('🔍 巡视检查：' + title);
 
+        // 触发处分
+        if (isExplode) {
+            if (game.state.player.cln <= 10) {
+                game.recordDisciplinary('INSPECTION_CAUGHT_SEVERE');
+            } else {
+                game.recordDisciplinary('INSPECTION_CAUGHT');
+            }
+        }
+
+        // 检查重大违规：直接出局
         if ((game.state.player.cln <= 5 && game.state.player.rankId >= 6) ||
             (game.state.player.cln <= 0)) {
             game.endGame(ENDING.GRAND_CORRUPTION);
@@ -922,11 +953,18 @@ const SpecialEvents = {
             return;
         }
 
+        // 处分等级 4（撤职）已触发中途结局
+        if (game.state.disciplinaryLevel >= 4) {
+            return;  // 结局已弹出
+        }
+
         if (!this._setBody(
             '<div class="ending-box-inner">' +
                 '<h2>' + title + '</h2>' +
                 '<p style="margin: 20px 0; color: #ccc; line-height: 1.8;">' + msg + '</p>' +
                 '<div class="effect-list">' + buildEffectList(effects) + '</div>' +
+                (game.state.disciplinaryLevel > 0 ? '<p style="margin-top:15px; padding:10px; background:rgba(255,107,107,0.15); border:1px solid #ff6b6b; border-radius:4px; color:#ff6b6b;">📋 当前处分：' +
+                    (DISCIPLINARY?.LEVELS?.[game.state.disciplinaryLevel]?.name || '警告') + '（累积 ' + game.state.disciplinaryHistory.length + ' 次）</p>' : '') +
                 '<button class="primary-btn" id="insp-continue">继续</button>' +
             '</div>',
             game

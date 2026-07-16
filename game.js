@@ -292,9 +292,9 @@ const Game = {
             diffConfig,
             log: [],
             contacts: this.initContacts(),
-            mentors: [],                  // 玩家遇到的贵人
-            appearedMentors: [],          // 已经出现的贵人 ID（防止重复出现）
-            lastMentorEventTurn: 0,       // 上次维护贵人事件的回合
+            mentors: [],
+            appearedMentors: [],
+            lastMentorEventTurn: 0,
             pendingPromotion: false,
             retired: false,
             ending: null,
@@ -303,6 +303,11 @@ const Game = {
             specialEventCount: 0,
             yearEndProcessed: {},
             eventHistory: [],
+            // 处分系统
+            disciplinaryLevel: 0,           // 当前处分等级 (0-4)
+            disciplinaryHistory: [],        // 处分历史 [{type, msg, turn}]
+            warningCount: 0,                 // 累计警告次数
+            reprimandCount: 0,               // 累计记过次数
             recentEvents: {
                 justPromoted: false,
                 justCorrupted: false,
@@ -796,6 +801,12 @@ const Game = {
             this.state.recentEvents.justPromoted = false;
         }
 
+        // 降职！
+        if (p.rankId < oldRank) {
+            this.state.recentEvents.justDemoted = true;
+            this.log(`📉 降职处分：${RANKS[oldRank].name} → ${RANKS[p.rankId].name}`);
+        }
+
         // 即将退休
         if (p.age >= 55) {
             this.state.recentEvents.aboutToRetire = true;
@@ -806,12 +817,119 @@ const Game = {
             this.state.recentEvents.guiltHigh = true;
         }
 
-        // 被批评（reputation 大跌）
+        // 检测雷区选项
+        this.checkDangerousChoice(event, choice);
+
+        // 被批评
         if ((choice.effects?.perf || 0) < -5) {
             this.state.recentEvents.firedInLastThree = true;
         } else if (this.state.player.turn % 3 === 0) {
             this.state.recentEvents.firedInLastThree = false;
         }
+    },
+
+    // 检测雷区选项（贪腐类），累积处分
+    checkDangerousChoice(event, choice) {
+        const eff = choice.effects || {};
+        const p = this.state.player;
+
+        // 收红包 / 暗示合作 / 协调费 / cln 大幅下降
+        const corruptPattern = /红包|收下|暗示|合作|协调费|塞烟|表示心意/;
+        const isCorrupt = corruptPattern.test(choice.text || '') ||
+                           (eff.cln && eff.cln <= -5) ||
+                           (eff.guilt && eff.guilt >= 5);
+
+        if (isCorrupt) {
+            // 贪腐选项 + 廉洁已经低 → 严重处分
+            if (p.cln < 30 && eff.cln && eff.cln < -3) {
+                this.recordDisciplinary('serious', '贪腐行为被同事发现，记大过');
+            } else if (eff.cln && eff.cln <= -8) {
+                this.recordDisciplinary('warning', '你的选择被同事看在眼里');
+            }
+        }
+    },
+
+    // 记录处分
+    recordDisciplinary(triggerKey, customMsg) {
+        if (typeof DISCIPLINARY === 'undefined') return;
+        const trigger = DISCIPLINARY.TRIGGERS[triggerKey];
+        if (!trigger) return;
+
+        const msg = customMsg || trigger.msg;
+        this.state.disciplinaryHistory.push({
+            type: trigger.type,
+            msg: msg,
+            turn: this.state.player.turn,
+        });
+
+        // 累计计数
+        if (trigger.type === 'warning') this.state.warningCount++;
+        if (trigger.type === 'reprimand') this.state.reprimandCount++;
+
+        // 升级处分
+        let newLevel = 0;
+        if (trigger.type === 'warning') {
+            newLevel = this.state.warningCount >= DISCIPLINARY.THRESHOLDS.WARN_TO_REPRIMAND ? 2 : 1;
+        } else if (trigger.type === 'reprimand') {
+            newLevel = 2;
+        } else if (trigger.type === 'serious') {
+            newLevel = this.state.reprimandCount >= DISCIPLINARY.THRESHOLDS.REPRIMAND_TO_SERIOUS ? 4 : 3;
+        } else if (trigger.type === 'dismiss') {
+            newLevel = 4;
+        }
+
+        if (newLevel > this.state.disciplinaryLevel) {
+            this.state.disciplinaryLevel = newLevel;
+            this.log(`📋 处分升级：${DISCIPLINARY.LEVELS[newLevel].name}`);
+
+            // 严重处分 → 触发降职或中途结局
+            if (newLevel === 3) {
+                this.demote();
+            } else if (newLevel === 4) {
+                this.triggerMidwayEnding('dismissed');
+            }
+        } else {
+            this.log(`📋 ${msg}`);
+        }
+    },
+
+    // 降职
+    demote() {
+        const p = this.state.player;
+        if (p.rankId > 0) {
+            const oldName = RANKS[p.rankId].name;
+            p.rankId--;
+            p.sen = 0;  // 资历清零
+            this.state.recentEvents.justDemoted = true;
+            this.log(`📉 降一级：${oldName} → ${RANKS[p.rankId].name}，资历清零`);
+            // 履新场景
+            this.showNewPostEvent(RANKS[p.rankId], null);
+        }
+    },
+
+    // 中途结局（被处分直接出局）
+    triggerMidwayEnding(type) {
+        const messages = {
+            dismissed: '你因严重违纪被撤职处分。组织决定：留党察看一年，撤销一切职务。',
+        };
+        this.state.ending = type;
+        // 找对应的结局文案
+        let flavor = '仕途到此为止。';
+        if (typeof ENDING !== 'undefined' && typeof ENDING_TEXTS !== 'undefined') {
+            for (const [key, val] of Object.entries(ENDING)) {
+                if (val === type) {
+                    flavor = ENDING_TEXTS[key]?.flavor || flavor;
+                    break;
+                }
+            }
+        }
+
+        document.getElementById('ending-title').textContent = '撤职处分';
+        document.getElementById('ending-subtitle').textContent = '因严重违纪被组织处理';
+        document.getElementById('ending-summary').innerHTML = `<p>${messages[type] || '你被组织处分了'}</p>`;
+        document.getElementById('ending-stats').innerHTML = `处分：${DISCIPLINARY.LEVELS[this.state.disciplinaryLevel].name}（共 ${this.state.disciplinaryHistory.length} 次记录）`;
+        document.getElementById('ending-flavor').innerHTML = flavor.replace(/\n/g, '<br>');
+        this.showScreen('ending-screen');
     },
 
     // 限制属性范围

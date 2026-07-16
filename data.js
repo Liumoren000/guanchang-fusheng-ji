@@ -30,6 +30,33 @@ const SECRET_RANK = {
     salary: 999999
 };
 
+// 处分等级（累积式）
+const DISCIPLINARY = {
+    LEVELS: [
+        { level: 0, name: '清白', shortName: '清白', desc: '历史清白，前途无量' },
+        { level: 1, name: '警告', shortName: '⚠️ 警告', desc: '上级约谈提醒，注意言行' },
+        { level: 2, name: '记过', shortName: '📋 记过', desc: '已记入档案，晋升会受影响' },
+        { level: 3, name: '记大过', shortName: '📛 记大过', desc: '档案留底，需要降一级' },
+        { level: 4, name: '撤职', shortName: '❌ 撤职', desc: '撤销现任职务，进冷宫' },
+    ],
+    // 处分触发
+    TRIGGERS: {
+        RED_ENVELOPE_CAUGHT: { type: 'warning', msg: '你收红包被同事看到，遭到警告' },
+        DATA_FAKE_MANY: { type: 'reprimand', msg: '数据造假被上级发现，记过' },
+        DATA_FAKE_EXTREME: { type: 'serious', msg: '数据造假被巡视组发现，记大过' },
+        INSPECTION_CAUGHT: { type: 'serious', msg: '巡视组查出问题，记大过' },
+        INSPECTION_CAUGHT_SEVERE: { type: 'dismiss', msg: '巡视组发现严重违纪，撤职处分' },
+        MENTOR_CORRUPTION: { type: 'warning', msg: '帮贵人办私事被举报，遭到警告' },
+    },
+    // 处分升级阈值
+    THRESHOLDS: {
+        // 累计多少次警告升级
+        WARN_TO_REPRIMAND: 3,
+        // 多少次记过升级
+        REPRIMAND_TO_SERIOUS: 2,
+    },
+};
+
 // 背景加成
 const BACKGROUNDS = {
     0: { name: '普通家庭', bonuses: {} },
