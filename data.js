@@ -107,12 +107,44 @@ const TIME_CFG = {
 const HIDDEN_STATS = {
     guiltMax: 100,        // 心虚值上限
     favorMax: 50,         // 人情代币上限
-    guiltDecayPerYear: 1, // 每年心虚值自然衰减
+    guiltDecayPerYear: 2, // 每年心虚值自然衰减（提高）
     // 巡视检查触发表
     inspectionTriggers: [
         { turnInterval: 12, minRank: 4, label: '省级巡视' },
         { turnInterval: 24, minRank: 8, label: '中央巡视' },
     ],
+};
+
+// 资产系统
+const MONEY = {
+    initial: 5000,         // 初始资金（5千）
+    salaryInterval: 2,      // 每 2 回合（每年）发一次工资
+    bribeFavorPerK: 3,     // 每 1000 元提升好感度（最多 20）
+    bribeGuiltPerK: 0.4,   // 每 1000 元增加心虚值
+};
+
+// 心虚值下降方法
+const GUILT_REDUCTION = {
+    // 主动坦白（纪委事件选项）
+    CONFESS: { amount: 0.5, label: '主动坦白', msg: '你向组织坦白从宽，心虚值大幅下降' },
+    // 退赃（用钱把收的退回去）
+    RETURN_BRIBE: { perK: 1, label: '退赃', msg: '你主动退回赃款，心虚值下降' },
+    // 慈善捐款（公开公益）
+    DONATE: { perK: 0.5, label: '捐款', msg: '你匿名捐款给希望工程，心虚值略降' },
+    // 长期清廉（被动）
+    LONG_CLEAN: { perYear: 2, label: '清廉', msg: '你多年清正廉洁，档案清白' },
+    // 主动记录工作日志
+    LOG_WORK: { perAction: 2, label: '工作日志', msg: '你主动如实记录工作，心虚值略降' },
+};
+
+// 纪委系统
+const DISCIPLINE_COMMISSION = {
+    TRIGGERS: {
+        HIGH_GUILT: { minGuilt: 50, chance: 0.3, label: '高心虚值' },
+        LOW_CLN: { minCln: 30, chance: 0.2, label: '低廉洁' },
+        REPORTED: { minGuilt: 30, chance: 0.1, label: '被举报' },
+    },
+    INTERVAL: 8,  // 至少 8 回合间隔
 };
 
 // 心虚值风险等级

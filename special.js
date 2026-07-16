@@ -877,6 +877,109 @@ const SpecialEvents = {
         });
     },
 
+    // ============ 6. 纪委检查 ============
+    startDisciplineCommission(game) {
+        const p = game.state.player;
+        this.showModal('🚨 纪委找你谈话',
+            '中纪委/省纪委工作人员突然造访。你被请到了一间没有窗户的办公室。');
+
+        const events = [
+            { title: '🚨 纪委问话', prompt: '你被纪委约谈。气氛凝重。对方问："有群众反映你近期与某企业有不正当资金往来，请说明情况。"', options: [
+                { text: '【坦白】承认错误，上缴所有问题款项', effects: { cln: 5, perf: -5, guilt: -30 } },
+                { text: '【狡辩】矢口否认，坚称清白', effects: { cln: -10, perf: -3, guilt: 15 } },
+                { text: '【找关系】打电话给"上面"的人', effects: { cln: -15, rel: 3, guilt: 10, money: -5000 } },
+            ]},
+            { title: '🚨 资金核查', prompt: '纪委要求你说明某笔账目。你知道那笔钱有问题。', options: [
+                { text: '【如实交代】配合调查，退回相关款项', effects: { cln: 8, perf: -3, guilt: -20, money: -10000 } },
+                { text: '【转移话题】试图把问题推给前任', effects: { cln: -5, rep: -3, guilt: 5 } },
+                { text: '【装糊涂】表示不记得了', effects: { cln: -8, perf: -2, guilt: 10 } },
+            ]},
+            { title: '🚨 廉政谈话', prompt: '纪委找你做"预防式廉政谈话"，暗示你已经进入他们的视野。', options: [
+                { text: '【主动退赃】把所有灰色收入上交', effects: { cln: 10, perf: -5, guilt: -25, money: -15000 } },
+                { text: '【低头认错】承认小问题但不交钱', effects: { cln: 3, perf: -3, guilt: -10 } },
+                { text: '【坚持清白】声明自己没问题', effects: { cln: -2, guilt: 5 } },
+            ]},
+        ];
+
+        const event = events[Math.floor(Math.random() * events.length)];
+
+        if (!this._setBody(
+            '<div class="discipline-container">' +
+                '<div class="discipline-warn">' +
+                    '<div class="discipline-icon">🚨</div>' +
+                    '<div class="discipline-title">' + event.title + '</div>' +
+                '</div>' +
+                '<div class="discipline-text">' + event.prompt + '</div>' +
+                '<div class="discipline-options"></div>' +
+            '</div>',
+            game
+        )) return;
+
+        const optsDiv = document.querySelector('.discipline-options');
+        event.options.forEach((opt, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerHTML = '<div>' + String.fromCharCode(65 + i) + '. ' + opt.text + '</div>';
+            btn.addEventListener('click', () => {
+                this.handleDisciplineChoice(game, opt);
+            });
+            optsDiv.appendChild(btn);
+        });
+    },
+
+    handleDisciplineChoice(game, opt) {
+        const p = game.state.player;
+
+        // 应用效果
+        for (const [k, v] of Object.entries(opt.effects)) {
+            if (k in p) p[k] += v;
+        }
+        p.guilt = Math.max(0, Math.min(100, p.guilt));
+        p.money = Math.max(0, p.money);
+        game.clampStats();
+
+        // 记录处分
+        if (opt.effects.cln >= 5) {
+            // 主动配合：减分
+            game.recordDisciplinary('RED_ENVELOPE_CAUGHT', '主动配合纪委调查');
+        } else if (opt.effects.cln <= -5) {
+            // 狡辩/找关系：升级处分
+            if (p.guilt > 50) {
+                game.recordDisciplinary('INSPECTION_CAUGHT_SEVERE', '纪委检查发现问题');
+            } else {
+                game.recordDisciplinary('INSPECTION_CAUGHT', '纪委检查未配合');
+            }
+        }
+
+        // 检查中途结局
+        if (game.state.disciplinaryLevel >= 4) {
+            return;  // 已跳到撤职结局
+        }
+
+        // 总结
+        const effectsStr = Object.entries(opt.effects)
+            .map(([k, v]) => STAT_NAMES[k] + (v > 0 ? '+' : '') + v)
+            .filter(s => !s.includes('undefined'))
+            .join('，');
+
+        if (!this._setBody(
+            '<div class="ending-box-inner">' +
+                '<h2>纪委谈话结束</h2>' +
+                '<p style="margin: 20px 0; color: #ccc; line-height: 1.8;">你做了选择：' + opt.text + '</p>' +
+                '<div class="effect-list">' + effectsStr + '</div>' +
+                (p.guilt > 60 ? '<p style="margin-top:15px; padding:10px; background:rgba(255,107,107,0.15); border:1px solid #ff6b6b; border-radius:4px; color:#ff6b6b;">⚠ 警告：心虚值仍高 (' + Math.round(p.guilt) + ')，纪委会再来</p>' : '') +
+                (p.guilt < 30 ? '<p style="margin-top:15px; padding:10px; background:rgba(126,211,33,0.15); border:1px solid #7ed321; border-radius:4px; color:#7ed321;">✅ 心虚值较低，暂时安全</p>' : '') +
+                '<button class="primary-btn" id="disc-continue">继续</button>' +
+            '</div>',
+            game
+        )) return;
+
+        document.getElementById('disc-continue').addEventListener('click', () => {
+            this.hideModal();
+            game.nextTurn();
+        });
+    },
+
     endInspection(game, action, risk) {
         let title, msg, effects = {};
         const isExplode = Math.random() < risk.chance;

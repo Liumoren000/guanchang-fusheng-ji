@@ -272,20 +272,21 @@ const Game = {
             AIProvider.config.enabled = true;
         }
 
-        this.state = {
+this.state = {
             player: {
                 name,
                 rankId: 0,
                 age: TIME_CFG.startAge,
-                turn: 0,           // 总回合数
-                yearTurn: 0,       // 当前年的回合 (0=春, 1=夏)
+                turn: 0,
+                yearTurn: 0,
                 perf: 30 + (bgConfig.bonuses.perf || 0),
                 rel: 30 + (bgConfig.bonuses.rel || 0),
                 rep: 30 + (bgConfig.bonuses.rep || 0),
                 cln: 80 + (bgConfig.bonuses.cln || 0),
                 sen: 0 + (bgConfig.bonuses.sen || 0),
-                guilt: 0,          // 心虚值 (隐藏)
-                favor: 5,          // 人情代币 (隐藏)
+                guilt: 0,          // 心虚值
+                favor: 5,          // 人情代币
+                money: 5000,        // 初始资金
                 bg: bg,
             },
             difficulty: diff,
@@ -303,11 +304,13 @@ const Game = {
             specialEventCount: 0,
             yearEndProcessed: {},
             eventHistory: [],
-            // 处分系统
-            disciplinaryLevel: 0,           // 当前处分等级 (0-4)
-            disciplinaryHistory: [],        // 处分历史 [{type, msg, turn}]
-            warningCount: 0,                 // 累计警告次数
-            reprimandCount: 0,               // 累计记过次数
+            disciplinaryLevel: 0,
+            disciplinaryHistory: [],
+            warningCount: 0,
+            reprimandCount: 0,
+            lastDisciplineTurn: -100,
+            totalBribes: 0,         // 累计打点金额
+            lastCleanTurn: 0,       // 上次无贪腐行为的回合
             recentEvents: {
                 justPromoted: false,
                 justCorrupted: false,
@@ -378,10 +381,18 @@ const Game = {
         this.state.player.yearTurn++;
         if (this.state.player.yearTurn >= TIME_CFG.turnsPerYear) {
             this.state.player.yearTurn = 0;
-            this.state.player.age++;
-            this.state.player.sen += TIME_CFG.senPerYear;
-            // 每年心虚值自然衰减
-            this.state.player.guilt = Math.max(0, this.state.player.guilt - HIDDEN_STATS.guiltDecayPerYear);
+            const p = this.state.player;
+            p.age++;
+            p.sen += TIME_CFG.senPerYear;
+
+            // 每年发工资（半年发一次）
+            const salary = RANKS[p.rankId].salary;
+            const halfYear = Math.round(salary / 2);
+            p.money += halfYear;
+            this.log(`💰 半年工资 +${halfYear} 元`);
+
+            // 每年心虚值自然衰减（用更智能的公式）
+            this.naturalGuiltDecay();
         }
         this.state.player.turn++;
 
@@ -665,6 +676,21 @@ const Game = {
             return true;
         }
 
+        // 纪委检查（心虚值 > 50 或 廉洁 < 30，每 6 回合检查一次）
+        if (p.turn > 0 && p.turn % 6 === 0 &&
+            p.turn - this.state.lastDisciplineTurn > 5) {
+            let chance = 0;
+            if (p.guilt > 60) chance = 0.5;
+            else if (p.guilt > 40) chance = 0.3;
+            else if (p.cln < 30) chance = 0.25;
+            else if (p.guilt > 25) chance = 0.1;
+            if (chance > 0 && Math.random() < chance) {
+                this.state.lastDisciplineTurn = p.turn;
+                this.triggerSpecialEvent('discipline_commission');
+                return true;
+            }
+        }
+
         return false;
     },
 
@@ -674,6 +700,9 @@ const Game = {
         switch (type) {
             case 'passing_buck':
                 SpecialEvents.startPassingBuck(this);
+                break;
+            case 'discipline_commission':
+                SpecialEvents.startDisciplineCommission(this);
                 break;
             case 'related_dept':
                 SpecialEvents.startRelatedDept(this);
@@ -817,7 +846,22 @@ const Game = {
             this.state.recentEvents.guiltHigh = true;
         }
 
-        // 检测雷区选项
+        // 检测贪腐行为 → 累计打点
+        if (this.isBribeAction(choice)) {
+            const amount = this.estimateBribeAmount(choice);
+            p.guilt = Math.min(100, p.guilt + Math.max(3, amount / 5000));
+            this.state.totalBribes += amount;
+            this.state.lastCleanTurn = -1;  // 重置清廉记录
+            this.log(`💰 打点 ${amount} 元，心虚值 +${Math.max(3, Math.round(amount / 5000))}`);
+        } else if (this.isHonestAction(choice)) {
+            // 清廉行为 → 累计无贪腐回合
+            this.state.lastCleanTurn = p.turn;
+        } else {
+            // 其他行为 — 记录时间
+            this.state.lastCleanTurn = p.turn;
+        }
+
+        // 检测雷区选项（贪腐类），累积处分
         this.checkDangerousChoice(event, choice);
 
         // 被批评
@@ -826,6 +870,111 @@ const Game = {
         } else if (this.state.player.turn % 3 === 0) {
             this.state.recentEvents.firedInLastThree = false;
         }
+    },
+
+    // 判断选项是否是打点行为
+    isBribeAction(choice) {
+        const text = choice.text || '';
+        return /送|塞|红包|请客|赴宴|带齐礼物|压岁钱|微信红包|塞烟|表达敬意/.test(text) ||
+               /协调费|暗示|答应.*亲戚|爽快答应/.test(text);
+    },
+
+    // 判断是否是清廉行为
+    isHonestAction(choice) {
+        const text = choice.text || '';
+        return /拒绝|走正规|按规矩|如实|坚持原则|不收|婉拒.*提拔|装傻|实事求是/.test(text);
+    },
+
+    // 估算打点金额
+    estimateBribeAmount(choice) {
+        const text = choice.text || '';
+        if (/塞烟|压岁钱|微信红包|水果/.test(text)) return 1000;
+        if (/请客|吃饭/.test(text)) return 3000;
+        if (/茅台|茶叶|好酒/.test(text)) return 5000;
+        if (/带齐礼物|红包|爽快答应/.test(text)) return 8000;
+        return 3000;
+    },
+
+    // 打点：花 money 提升好感度
+    bribe(target, amount) {
+        // target: 'mentor' / 'contact' / 'leader' / 'all' / 名字
+        // amount: 元
+        const p = this.state.player;
+        if (p.money < amount) {
+            this.setAIStatus('error', `💰 余额不足（需要 ${amount} 元）`);
+            return false;
+        }
+        p.money -= amount;
+
+        // 心虚值 + 每 5 千 +1
+        const guiltGain = amount / 5000;
+        p.guilt = Math.min(100, p.guilt + guiltGain);
+
+        // 累计打点
+        this.state.totalBribes += amount;
+
+        // 给所有贵人/联系人加好感度
+        const favorGain = Math.min(20, Math.floor(amount / 1000 * MONEY.bribeFavorPerK));
+        if (this.state.mentors.length > 0) {
+            this.state.mentors.forEach(m => m.favor = Math.min(100, m.favor + favorGain));
+        }
+        // 联系人加一点
+        this.state.contacts.forEach(c => c.currentRel = Math.min(100, c.currentRel + Math.floor(favorGain / 3)));
+
+        // 短期人脉+
+        p.rel = Math.min(100, p.rel + Math.floor(amount / 2000));
+
+        this.log(`💰 打点 ${amount} 元 → 所有贵人好感 +${favorGain}，人脉 +${Math.floor(amount / 2000)}，心虚 +${guiltGain.toFixed(1)}`);
+        this.renderStats();
+        this.renderContacts();
+        return true;
+    },
+
+    // 心虚值下降：主动坦白
+    confessGuilt() {
+        const p = this.state.player;
+        if (p.guilt === 0) return 0;
+        const reduced = Math.floor(p.guilt * 0.5);
+        p.guilt -= reduced;
+        this.log(`✅ 主动坦白，心虚值 -${reduced}`);
+        return reduced;
+    },
+
+    // 心虚值下降：退赃（用 money）
+    returnBribes(amount) {
+        const p = this.state.player;
+        if (p.money < amount) return 0;
+        const reduced = Math.floor(amount / 1000);
+        p.money -= amount;
+        p.guilt = Math.max(0, p.guilt - reduced);
+        this.state.totalBribes = Math.max(0, this.state.totalBribes - amount);
+        this.log(`💸 退赃 ${amount} 元，心虚值 -${reduced}`);
+        return reduced;
+    },
+
+    // 心虚值下降：慈善捐款
+    donate(amount) {
+        const p = this.state.player;
+        if (p.money < amount) return 0;
+        const reduced = Math.floor(amount / 2000);
+        p.money -= amount;
+        p.guilt = Math.max(0, p.guilt - reduced);
+        this.log(`💝 捐款 ${amount} 元，心虚值 -${reduced}`);
+        return reduced;
+    },
+
+    // 心虚值自然衰减（每年调用）
+    naturalGuiltDecay() {
+        const p = this.state.player;
+        const baseDecay = 2;  // 基础 -2
+        let decay = baseDecay;
+        // 长期清廉（最近 10 回合没贪腐）：额外 -1
+        if (p.turn - this.state.lastCleanTurn > 8) {
+            decay += 1;
+        }
+        p.guilt = Math.max(0, p.guilt - decay);
+        this.log(`📅 心虚值自然衰减 -${decay}`);
+        return decay;
     },
 
     // 检测雷区选项（贪腐类），累积处分
@@ -1302,6 +1451,11 @@ const Game = {
             document.getElementById(`stat-${s}`).textContent = p[s];
             document.getElementById(`bar-${s}`).style.width = `${(p[s] / max) * 100}%`;
         });
+        // 更新资产显示
+        const moneyEl = document.getElementById('stat-money');
+        if (moneyEl) moneyEl.textContent = (p.money || 0).toLocaleString();
+        const guiltEl = document.getElementById('stat-guilt');
+        if (guiltEl) guiltEl.textContent = Math.round(p.guilt || 0);
         this.renderAlert();
     },
 
@@ -1343,10 +1497,35 @@ const Game = {
         const list = document.getElementById('contacts-list');
         let html = '';
 
+        // 资产栏
+        const p = this.state.player;
+        html += `<li style="list-style:none; padding: 8px 10px; background:linear-gradient(90deg, rgba(255,170,68,0.15), rgba(212,175,55,0.05)); border-radius: 4px; margin-bottom: 8px; display: flex; justify-content: space-between; align-items: center;">
+            <span style="color:#ffaa44; font-weight: bold;">💰 资产</span>
+            <span>
+                <b style="color:#7ed321;">${p.money?.toLocaleString() || 0} 元</b>
+                <span style="color:#888; font-size:11px; margin-left: 8px;">月入 ${Math.round((RANKS[p.rankId]?.salary || 0) / 12)}</span>
+            </span>
+        </li>`;
+        html += `<li style="list-style:none; padding: 0 10px 8px; display: flex; gap: 4px; font-size: 11px;">
+            <button class="money-btn" data-action="bribe" style="flex:1; padding:4px; background:#8b0000; color:#d4af37; border:1px solid #d4af37; cursor:pointer; border-radius:3px;">🎁 打点</button>
+            <button class="money-btn" data-action="donate" style="flex:1; padding:4px; background:#1a472a; color:#7ed321; border:1px solid #7ed321; cursor:pointer; border-radius:3px;">💝 捐款</button>
+            <button class="money-btn" data-action="return" style="flex:1; padding:4px; background:#2c1810; color:#ffaa44; border:1px solid #ffaa44; cursor:pointer; border-radius:3px;">💸 退赃</button>
+        </li>`;
+
+        // 处分栏
+        if (this.state.disciplinaryLevel > 0) {
+            const levelInfo = DISCIPLINARY.LEVELS[this.state.disciplinaryLevel];
+            const levelColor = ['#888', '#ffaa44', '#ff8844', '#ff6b6b', '#ff4444'][this.state.disciplinaryLevel];
+            html += `<li style="list-style:none; padding: 6px 10px; background:rgba(255,107,107,0.1); border-left: 3px solid ${levelColor}; margin-bottom: 8px; font-size: 12px;">
+                <div style="color:${levelColor};">📋 处分：${levelInfo.name}（共 ${this.state.disciplinaryHistory.length} 次）</div>
+                <div style="color:#888; margin-top:2px;">最近：${this.state.disciplinaryHistory.slice(-1)[0]?.msg || '无'}</div>
+            </li>`;
+        }
+
         // 贵人（优先显示）
         if (this.state.mentors && this.state.mentors.length > 0) {
             html += '<li style="list-style:none; padding: 8px 0; color:#d4af37; font-weight:bold; border-bottom: 1px solid #333;">🤝 贵人</li>';
-            this.state.mentors.forEach(m => {
+            this.state.mentors.forEach((m, idx) => {
                 let statusClass = 'neutral';
                 let statusText = '冷淡';
                 if (m.favor >= 70) { statusClass = 'friendly'; statusText = '亲近'; }
@@ -1378,6 +1557,57 @@ const Game = {
         }).join('');
 
         list.innerHTML = html;
+
+        // 绑定金钱按钮
+        list.querySelectorAll('.money-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.handleMoneyAction(btn.dataset.action));
+        });
+    },
+
+    // 处理金钱动作（打点/捐款/退赃）
+    handleMoneyAction(action) {
+        const p = this.state.player;
+        let amount = 0;
+        let defaultAmount = 0;
+        let actionLabel = '';
+        let effect = () => {};
+
+        if (action === 'bribe') {
+            actionLabel = '打点（请客送礼）';
+            defaultAmount = Math.min(5000, Math.floor(p.money / 2));
+            amount = parseInt(prompt(`💰 打点金额（元）？\n\n当前资产：${p.money.toLocaleString()} 元\n建议：${defaultAmount} 元（3-5 千较合适）`, defaultAmount));
+            if (!amount || amount <= 0) return;
+            if (amount > p.money) {
+                alert('余额不足！');
+                return;
+            }
+            this.bribe('all', amount);
+            return;
+        } else if (action === 'donate') {
+            actionLabel = '慈善捐款';
+            defaultAmount = Math.min(2000, Math.floor(p.money / 4));
+            amount = parseInt(prompt(`💝 捐款金额（元）？\n\n当前资产：${p.money.toLocaleString()} 元\n作用：降低心虚值\n建议：${defaultAmount} 元起`, defaultAmount));
+            if (!amount || amount <= 0) return;
+            if (amount > p.money) {
+                alert('余额不足！');
+                return;
+            }
+            this.donate(amount);
+            this.renderAll();
+            return;
+        } else if (action === 'return') {
+            actionLabel = '主动退赃';
+            defaultAmount = Math.min(8000, Math.floor(p.money / 3));
+            amount = parseInt(prompt(`💸 退赃金额（元）？\n\n当前资产：${p.money.toLocaleString()} 元\n当前心虚：${Math.round(p.guilt)}/100\n作用：降低心虚值（每 1000 元 -1）\n累计打点：${this.state.totalBribes} 元\n建议：${defaultAmount} 元`, defaultAmount));
+            if (!amount || amount <= 0) return;
+            if (amount > p.money) {
+                alert('余额不足！');
+                return;
+            }
+            this.returnBribes(amount);
+            this.renderAll();
+            return;
+        }
     },
 
     renderPromotion() {

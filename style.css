@@ -266,6 +266,51 @@ body {
 .stat-fill.cln { background: linear-gradient(90deg, #9013fe, #6a0dad); }
 .stat-fill.sen { background: linear-gradient(90deg, #d0021b, #8b0000); }
 
+/* 纪委事件样式 */
+.discipline-container {
+    text-align: center;
+    padding: 20px 0;
+}
+
+.discipline-warn {
+    margin-bottom: 20px;
+}
+
+.discipline-icon {
+    font-size: 60px;
+    margin-bottom: 10px;
+    animation: shake 0.5s infinite;
+}
+
+@keyframes shake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-3px); }
+    75% { transform: translateX(3px); }
+}
+
+.discipline-title {
+    font-size: 22px;
+    color: #ff6b6b;
+    font-weight: bold;
+    letter-spacing: 2px;
+}
+
+.discipline-text {
+    color: #ccc;
+    line-height: 1.8;
+    margin-bottom: 20px;
+    padding: 15px;
+    background: rgba(255, 107, 107, 0.08);
+    border-left: 3px solid #ff6b6b;
+    text-align: left;
+}
+
+.discipline-options {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+}
+
 .alert-section {
     margin-top: 25px;
     padding: 12px;
