@@ -1550,13 +1550,13 @@ this.state = {
     },
 
     // 检查晋升
+    // 晋升窗口：资历满时触发
     async checkPromotion() {
         const p = this.state.player;
         const currentRank = RANKS[p.rankId];
-        const nextRank = RANKS[p.rankId + 1] || SECRET_RANK;
+        const nextRank = RANKS[p.rankId + 1];
 
-        // 隐藏结局需要满级后判断
-        if (p.rankId >= RANKS.length - 1) {
+        if (!nextRank) {
             if (p.perf >= SECRET_RANK.minPerf && p.rel >= SECRET_RANK.minRel &&
                 p.rep >= SECRET_RANK.minRep && p.cln >= SECRET_RANK.minCln &&
                 p.sen >= SECRET_RANK.minSen) {
@@ -1567,66 +1567,127 @@ this.state = {
             return;
         }
 
-        // AI 决定晋升
-        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
-
-        if (useAI) {
-            try {
-                this.renderPromotionLoading();
-                const decision = await AIProvider.generatePromotion(this.state);
-
-                this.state.pendingPromotion = false;
-
-                if (decision.promote) {
-                    this.renderPromotionScene(decision);
-                } else {
-                    this.renderPromotionRejection(decision);
-                }
-                return;
-            } catch (e) {
-                console.warn('AI 晋升评估失败，使用本地:', e.message);
-                // 降级到本地逻辑
-            }
-        }
-
-        // 本地晋升逻辑（按 baseChance 难度）
-        const ease = this.state.diffConfig.promotionEase;
-        const senPercent = Math.round((p.sen / nextRank.minSen) * 100);
-        const baseChance = nextRank.baseChance || 0.5;  // 基础概率
-
-        // 资历 < 70% → 不可能
-        if (senPercent < 70) {
-            this.log('⚠ 资历不足：' + senPercent + '% (需 70%+)，' + (nextRank.minSen - p.sen) + ' 月后才能再评估');
+        // 资历必须满 100% 才能开窗
+        if (p.sen < nextRank.minSen) {
+            const need = nextRank.minSen - p.sen;
+            this.log('⏳ 资历 ' + Math.round(p.sen / nextRank.minSen * 100) + '%（差 ' + need.toFixed(0) + ' 月才到下一级）');
             this.state.pendingPromotion = false;
-            setTimeout(() => this.nextTurn(), 300);
             return;
         }
 
-        // 资历足够，掷骰子决定（按基础概率 + 维度加成）
-        const dimCount = [p.perf >= nextRank.minPerf * ease, p.rel >= nextRank.minRel * ease, p.rep >= nextRank.minRep * ease, p.cln >= nextRank.minCln * ease].filter(Boolean).length;
-        let actualChance = baseChance;
-        if (dimCount === 4) actualChance += 0.15;  // 全部维度达标 +15%
-        if (senPercent >= 100) actualChance += 0.1;  // 资历超 100% +10%
-        // 处分扣分
-        if (this.state.disciplinaryLevel === 1) actualChance -= 0.05;
-        if (this.state.disciplinaryLevel === 2) actualChance -= 0.15;
-        if (this.state.disciplinaryLevel === 3) actualChance -= 0.30;
-        // 心虚值扣分
-        if (p.guilt > 60) actualChance -= 0.20;
-        actualChance = Math.max(0.05, Math.min(0.95, actualChance));
+        // 资历满 → 开晋升窗口
+        this.log('🏛 晋升窗口开启！组织找你谈话');
+        this.state.pendingPromotion = true;
 
-        if (Math.random() < actualChance) {
-            this.log(`🎲 晋升评估通过（概率 ${(actualChance*100).toFixed(0)}%）`);
-            this.promote();
+        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
+        let decision = null;
+        if (useAI) {
+            try {
+                decision = await AIProvider.generatePromotion(this.state);
+            } catch (e) {
+                decision = null;
+            }
+        }
+
+        this.renderPromotionWindow(currentRank, nextRank, decision);
+    },
+
+    // 渲染晋升窗口
+    renderPromotionWindow(currentRank, nextRank, decision) {
+        const p = this.state.player;
+        const reason = (decision && decision.reason) || '组织上经过综合考虑，认为你已具备晋升条件。';
+        const leader = (decision && decision.leaderStatement) || '希望你到新岗位后继续努力。';
+
+        const html = '<div class="pw-container">' +
+            '<div class="pw-header"><div class="pw-icon">🏛</div><div class="pw-title">晋升谈话</div></div>' +
+            '<div class="pw-scene">' + reason + '</div>' +
+            '<div class="pw-leader">"' + leader + '"</div>' +
+            '<div class="pw-target">目标：' + currentRank.name + ' → <b>' + nextRank.name + '</b></div>' +
+            '</div>';
+
+        const choices = [
+            { text: '【接受】感谢组织培养，立即到任', action: 'accept' },
+            { text: '【谈条件】希望解决正处级待遇', action: 'negotiate' },
+            { text: '【婉拒】觉得资历尚浅，再磨练几年', action: 'decline' },
+        ];
+
+        document.getElementById('event-title').textContent = '晋升谈话：' + nextRank.name;
+        document.getElementById('event-desc').innerHTML = html;
+        const choicesDiv = document.getElementById('event-choices');
+        choicesDiv.innerHTML = '';
+
+        choices.forEach((c, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerHTML = '<div>' + String.fromCharCode(65 + i) + '. ' + c.text + '</div>';
+            btn.addEventListener('click', () => this.handlePromotionChoice(c, currentRank, nextRank));
+            choicesDiv.appendChild(btn);
+        });
+    },
+
+    // 处理晋升选择
+    handlePromotionChoice(choice, currentRank, nextRank) {
+        const p = this.state.player;
+        this.state.pendingPromotion = false;
+
+        if (choice.action === 'accept') {
+            this.log('✅ 接受晋升，' + currentRank.name + ' → ' + nextRank.name);
+            p.rankId = RANKS.indexOf(nextRank);
+            p.sen = 0;
+            p.guilt = Math.max(0, p.guilt - 3);
+            this.renderStats();
+            this.renderPlayerInfo();
+            this.renderPromotion();
+            setTimeout(() => this.showNewPostEvent(nextRank, null), 500);
+        } else if (choice.action === 'negotiate') {
+            const success = Math.random() < 0.5;
+            if (success) {
+                this.log('🎉 谈条件成功！组织上还解决了职级待遇');
+                p.rankId = RANKS.indexOf(nextRank);
+                p.sen = 0;
+                p.rel = Math.min(100, p.rel + 8);
+                this.renderStats();
+                this.renderPlayerInfo();
+                this.renderPromotion();
+                this._showPromotionResult('✅ 谈条件成功', '组织上不仅提拔你，还额外解决了正处级待遇和家属随调问题。领导对你刮目相看。', true);
+            } else {
+                this.log('💥 谈崩了！领导觉得你' + '太' + '不像话');
+                p.rel = Math.max(0, p.rel - 15);
+                p.sen = 0;
+                this._showPromotionResult('💥 谈崩了', '领导觉得你' + '太' + '不像话' + '，不给你升了，资历也清零了。\n\n下次有机会再说吧。', false);
+            }
         } else {
-            this.log(`🎲 晋升评估未通过（概率 ${(actualChance*100).toFixed(0)}%，差了点）`);
-            // 给出具体反馈
-            const issues = [];
-            if (senPercent < 100) issues.push(`资历 ${senPercent}%`);
-            if (dimCount < 4) issues.push(`仅 ${dimCount} 维度达标`);
-            this.log('   差在：' + (issues.length ? issues.join('，') : '运气（再等 2 年）'));
-            this.state.pendingPromotion = false;
-            setTimeout(() => this.nextTurn(), 300);
+            this.log('⏸ 婉拒了这次晋升');
+            p.sen = 0;
+            this._showPromotionResult('⏸ 婉拒晋升', '你觉得自己资历尚浅，再磨练几年。\n\n资历已清零，1 年后才能再开窗。', false);
+        }
+    },
+
+    // 显示晋升结果
+    _showPromotionResult(title, msg, success) {
+        const p = this.state.player;
+        const html = '<div class="ending-box-inner">' +
+            '<h2>' + title + '</h2>' +
+            '<p style="margin: 20px 0; color: #ccc; line-height: 1.8; white-space: pre-wrap;">' + msg + '</p>' +
+            '<p style="margin-top:15px; color: #d4af37;">当前职级：' + RANKS[p.rankId].name + '</p>' +
+            '<button class="primary-btn" id="pw-continue">继续仕途</button>' +
+            '</div>';
+
+        const eventDesc = document.getElementById('event-desc');
+        const eventTitle = document.getElementById('event-title');
+        const eventChoices = document.getElementById('event-choices');
+        if (eventDesc) eventDesc.innerHTML = html;
+        if (eventTitle) eventTitle.textContent = title;
+        if (eventChoices) eventChoices.innerHTML = '';
+
+        const btn = document.getElementById('pw-continue');
+        if (btn) {
+            btn.addEventListener('click', () => {
+                this.renderStats();
+                this.renderPlayerInfo();
+                this.renderPromotion();
+                this.nextTurn();
+            });
         }
     },
 

@@ -104,15 +104,23 @@ const DIFFICULTY = {
     }
 };
 
-// 时间系统
+// 时间系统（重做）
+// 设计：1 回合 = 1 个月（更细腻）
+// 22 岁入职到 60 岁退休 = 38 年 = 456 回合
+// 每年 12 回合，每月推进
+// 资历：每年 +4 月（每 3 回合 +1 月）
+// 晋升窗口：资历满下一级要求时触发
+// 特殊事件：每 2-3 月随机触发
+// 年终统计：每年 12 月触发
 const TIME_CFG = {
     startAge: 22,
     retireAge: 60,
-    turnsPerYear: 2,
-    promotionInterval: 4,   // 每4回合（2年）评估晋升
-    senPerYear: 4,          // 每年资历 +4
-    specialEventInterval: 4, // 每4回合可能触发特殊事件
-    dataMagicInterval: 4,   // 年终数据魔术每 2 年一次
+    turnsPerYear: 12,        // 每月 1 回合
+    senPerTurn: 1 / 3,       // 每回合 +1/3 月（每年 +4 月）
+    specialInterval: 4,      // 每 4 回合（每季）有特殊事件概率
+    dataMagicInterval: 12,   // 每年 12 月触发年终统计
+    eventsPerWeek: 3,        // 每周 3 个事件
+    promotionWindowTurns: 6, // 晋升窗口存在 6 回合
 };
 
 // 隐藏数值配置
@@ -268,19 +276,119 @@ const ENDING_TEXTS = {
     },
 };
 
-// 关系 NPC 模板
-const CONTACT_TEMPLATES = [
-    { name: '王副局长', role: '直属上级', baseRel: 50, archetype: 'patron' },
-    { name: '李科长', role: '老同事', baseRel: 60, archetype: 'colleague' },
-    { name: '赵处', role: '分管领导', baseRel: 40, archetype: 'patron' },
-    { name: '钱总', role: '企业家', baseRel: 30, archetype: 'businessman' },
-    { name: '孙书记', role: '党委书记', baseRel: 35, archetype: 'party' },
-    { name: '周大姐', role: '办公室主任', baseRel: 55, archetype: 'colleague' },
-    { name: '吴秘书', role: '领导秘书', baseRel: 45, archetype: 'insider' },
-    { name: '郑老板', role: '工程承包商', baseRel: 25, archetype: 'businessman' },
-    { name: '陈记者', role: '媒体记者', baseRel: 40, archetype: 'media' },
-    { name: '老刘', role: '门卫大爷', baseRel: 70, archetype: 'informant' },
+// 核心关系网（固定 6 个 NPC，永久存在）
+// 设计原则：每个 NPC 有清晰的"性格"和"诉求"，互动有真实后果
+const CORE_NPCS = [
+    {
+        id: 'boss',
+        name: '王主任',
+        title: '直属领导',
+        icon: '👔',
+        personality: '务实求稳',
+        baseFavor: 50,
+        needs: '下属能扛事、不给他添乱',
+        favorSource: '政绩 + 工作靠谱 + 逢年过节走动',
+        disfavorSource: '心虚高 + 违纪 + 公开顶撞',
+    },
+    {
+        id: 'deputy',
+        name: '老李',
+        title: '副职',
+        icon: '🧓',
+        personality: '圆滑老练',
+        baseFavor: 45,
+        needs: '自己想接位',
+        favorSource: '听他的话 + 帮他做事 + 不抢功',
+        disfavorSource: '公开顶撞 + 在领导面前越级',
+    },
+    {
+        id: 'colleague',
+        name: '小张',
+        title: '同科室科员',
+        icon: '👨‍💼',
+        personality: '年轻上进',
+        baseFavor: 55,
+        needs: '想进步、想站队',
+        favorSource: '一起加班 + 分享信息 + 互相帮衬',
+        disfavorSource: '甩锅给他 + 抢他功劳',
+    },
+    {
+        id: 'old_pro',
+        name: '赵师傅',
+        title: '老同事（快退休）',
+        icon: '👴',
+        personality: '沉默寡言',
+        baseFavor: 50,
+        needs: '安稳退休',
+        favorSource: '尊重他 + 帮他跑腿',
+        disfavorSource: '顶撞 + 让他背锅',
+    },
+    {
+        id: 'business',
+        name: '陈总',
+        title: '本地商人',
+        icon: '🤝',
+        personality: '逐利',
+        baseFavor: 30,
+        needs: '拿项目 + 维护关系',
+        favorSource: '项目给 + 钱给',
+        disfavorSource: '公开拒绝 + 让他赔钱',
+    },
+    {
+        id: 'spouse',
+        name: '你老婆',
+        title: '配偶',
+        icon: '💑',
+        personality: '关心家庭',
+        baseFavor: 60,
+        needs: '多陪家 + 多赚钱',
+        favorSource: '回家吃饭 + 涨工资 + 不出事',
+        disfavorSource: '加班太多 + 违纪风险 + 不回家',
+    },
 ];
+
+// 维护事件池（按关系触发）
+// 兼容旧名（保留旧 initContacts 调用）
+const CONTACT_TEMPLATES = CORE_NPCS;
+
+const MAINTENANCE_EVENTS = {
+    boss: {
+        title: '👔 王主任找你谈话',
+        prompts: [
+            { p: '小张，最近工作怎么样？局里马上要汇报材料了...', options: [
+                { text: '主动请缨：交给我吧', effects: { rel: 8, perf: 3 } },
+                { text: '汇报手头工作，等安排', effects: { rel: 1, perf: 1 } },
+                { text: '甩锅：上次那个是张处让改的', effects: { rel: -10, perf: -3 } },
+            ] },
+            { p: '有个考察名额，但只有你和小张...', options: [
+                { text: '请主任多关照，我会加倍努力', effects: { rel: 5, cln: -2 } },
+                { text: '这是组织决定，我服从安排', effects: { rel: 2 } },
+            ] },
+        ],
+    },
+    deputy: {
+        title: '🧓 老李私下找你',
+        prompts: [
+            { p: '小张啊，王主任快退了，我看好你', options: [
+                { text: '谢谢李哥栽培，我也看好您', effects: { rel: 8, perf: 1 } },
+                { text: '听王主任的安排', effects: { rel: -5 } },
+            ] },
+        ],
+    },
+    spouse: {
+        title: '💑 你老婆电话',
+        prompts: [
+            { p: '今晚回来吃饭吗？孩子发烧了', options: [
+                { text: '马上回', effects: { rel: 8, perf: -1 } },
+                { text: '在加班，让妈先照顾', effects: { rel: -5, perf: 2 } },
+            ] },
+            { p: '孩子要上学了，学区房要 200 万', options: [
+                { text: '我来想办法', effects: { rel: 5, perf: -3, guilt: 5 } },
+                { text: '买便宜点的吧', effects: { rel: -3 } },
+            ] },
+        ],
+    },
+};
 
 // 关键人物（"贵人"/伯乐）模板 - AI 模式下动态生成，本地模式下用此 fallback
 // 每个模板定义：出现职级、影响力等级，作为 AI 生成的"骨架"
