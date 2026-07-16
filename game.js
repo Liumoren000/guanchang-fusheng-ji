@@ -1193,27 +1193,42 @@ this.state = {
             }
         }
 
-        // 本地晋升逻辑（宽松规则）
+        // 本地晋升逻辑（按 baseChance 难度）
         const ease = this.state.diffConfig.promotionEase;
         const senPercent = Math.round((p.sen / nextRank.minSen) * 100);
-        // 资历 < 70% → 不可能
-        // 资历 >= 70% + 3 个维度达标 → 可以
-        // 资历 >= 100% + 5 个维度达标 → 稳
-        const dimCount = [p.perf >= nextRank.minPerf * ease, p.rel >= nextRank.minRel * ease, p.rep >= nextRank.minRep * ease, p.cln >= nextRank.minCln * ease].filter(Boolean).length;
-        const senOK = senPercent >= 70;
-        const canPromote = senOK && dimCount >= 3;
+        const baseChance = nextRank.baseChance || 0.5;  // 基础概率
 
-        if (canPromote) {
+        // 资历 < 70% → 不可能
+        if (senPercent < 70) {
+            this.log('⚠ 资历不足：' + senPercent + '% (需 70%+)，' + (nextRank.minSen - p.sen) + ' 月后才能再评估');
+            this.state.pendingPromotion = false;
+            setTimeout(() => this.nextTurn(), 300);
+            return;
+        }
+
+        // 资历足够，掷骰子决定（按基础概率 + 维度加成）
+        const dimCount = [p.perf >= nextRank.minPerf * ease, p.rel >= nextRank.minRel * ease, p.rep >= nextRank.minRep * ease, p.cln >= nextRank.minCln * ease].filter(Boolean).length;
+        let actualChance = baseChance;
+        if (dimCount === 4) actualChance += 0.15;  // 全部维度达标 +15%
+        if (senPercent >= 100) actualChance += 0.1;  // 资历超 100% +10%
+        // 处分扣分
+        if (this.state.disciplinaryLevel === 1) actualChance -= 0.05;
+        if (this.state.disciplinaryLevel === 2) actualChance -= 0.15;
+        if (this.state.disciplinaryLevel === 3) actualChance -= 0.30;
+        // 心虚值扣分
+        if (p.guilt > 60) actualChance -= 0.20;
+        actualChance = Math.max(0.05, Math.min(0.95, actualChance));
+
+        if (Math.random() < actualChance) {
+            this.log(`🎲 晋升评估通过（概率 ${(actualChance*100).toFixed(0)}%）`);
             this.promote();
         } else {
-            // 给出具体反馈：差在哪
+            this.log(`🎲 晋升评估未通过（概率 ${(actualChance*100).toFixed(0)}%，差了点）`);
+            // 给出具体反馈
             const issues = [];
-            if (senPercent < 70) issues.push(`资历 ${senPercent}% (需 70%+)`);
-            if (p.perf < nextRank.minPerf * ease) issues.push(`政绩 -${Math.round(nextRank.minPerf * ease - p.perf)}`);
-            if (p.rel < nextRank.minRel * ease) issues.push(`人脉 -${Math.round(nextRank.minRel * ease - p.rel)}`);
-            if (p.rep < nextRank.minRep * ease) issues.push(`口碑 -${Math.round(nextRank.minRep * ease - p.rep)}`);
-            if (p.cln < nextRank.minCln * ease) issues.push(`廉洁 -${Math.round(nextRank.minCln * ease - p.cln)}`);
-            this.log('⚠ 晋升未通过：' + (issues.length ? issues.join('，') : '综合原因'));
+            if (senPercent < 100) issues.push(`资历 ${senPercent}%`);
+            if (dimCount < 4) issues.push(`仅 ${dimCount} 维度达标`);
+            this.log('   差在：' + (issues.length ? issues.join('，') : '运气（再等 2 年）'));
             this.state.pendingPromotion = false;
             setTimeout(() => this.nextTurn(), 300);
         }

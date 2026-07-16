@@ -33,6 +33,27 @@ const SpecialEvents = {
         }
     },
 
+    // ============ 通用：事件不适用提示 ============
+    _showNotApplicable(game, eventName, reason) {
+        this.showModal('ℹ️ 不适用', '当前职级不适用此事件。');
+        this._setBody(
+            '<div class="ending-box-inner">' +
+                '<h2>' + eventName + '</h2>' +
+                '<p style="margin: 20px 0; color: #ccc; line-height: 1.8;">' +
+                (reason || '此事件只在特定职级触发。') +
+                '</p>' +
+                '<p style="color:#888; font-size:13px;">当前职级：' + RANKS[game.state.player.rankId].name + '</p>' +
+                '<button class="primary-btn" id="na-continue">继续</button>' +
+            '</div>',
+            game
+        );
+        const btn = document.getElementById('na-continue');
+        if (btn) btn.addEventListener('click', () => {
+            this.hideModal();
+            game.nextTurn();
+        });
+    },
+
     showModal(title, subtitle) {
         this.clearAllTimers();
         const modal = document.getElementById('special-event-modal');
@@ -59,6 +80,15 @@ const SpecialEvents = {
 
     // ============ 1. 推诿扯皮 ============
     startPassingBuck(game) {
+        // 推诿扯皮：基层到副处都合适
+        if (game.state.player.rankId > 5) {
+            this._showNotApplicable(game, '推诿扯皮', '这个级别遇到的问题不一样了');
+            return;
+        }
+        this._setupPassingBuck(game);
+    },
+
+    _setupPassingBuck(game) {
         // 先显示 loading
         this.showModal('🔥 烫手山芋', '一份紧急投诉件落在你的待办列表里。你必须在倒计时结束前把它转出去。\n警告：点击"签收办理"将让你成为第一责任人，直接背锅。');
         this._setBody(
@@ -74,8 +104,6 @@ const SpecialEvents = {
         // 异步加载
         this.loadPassingBuckData(game);
     },
-
-    async loadPassingBuckData(game) {
         const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
         let complaints;
 
@@ -274,6 +302,15 @@ const SpecialEvents = {
 
     // ============ 2. 有关部门 ============
     startRelatedDept(game) {
+        // 副处以上才有"部门间互相推诿"
+        if (game.state.player.rankId < 3) {
+            this._showNotApplicable(game, '有关部门', '基层主要是跟群众打交道，部门推诿是处级以上的事');
+            return;
+        }
+        if (game.state.player.rankId > 10) {
+            this._showNotApplicable(game, '有关部门', '你这个级别，秘书会帮你搞定');
+            return;
+        }
         this.showModal('🌀 有关部门', '你的项目卡在审批环节了。需要"有关部门"盖章。');
 
         // 先显示 loading
@@ -426,6 +463,11 @@ const SpecialEvents = {
 
     // ============ 3. 会场 QTE ============
     startMeetingQTE(game) {
+        // 会场：科级以上
+        if (game.state.player.rankId < 2) {
+            this._showNotApplicable(game, '重要会议', '科员主要是听会，不用发言');
+            return;
+        }
         this.showModal('🎤 重要会议', '你在会议室里被锁了 10 秒。屏幕上是堆积如山的待办事项。大领导在做长篇大论的报告……');
 
         // 先显示 loading
@@ -643,6 +685,15 @@ const SpecialEvents = {
 
     // ============ 4. 数据魔术师 ============
     startDataMagic(game) {
+        // 数据魔术：科级到省部级都适用（越高级越精彩）
+        if (game.state.player.rankId < 2) {
+            this._showNotApplicable(game, '年终统计', '科员不需要做统计报告');
+            return;
+        }
+        if (game.state.player.rankId > 12) {
+            this._showNotApplicable(game, '年终统计', '部长级的统计有专人负责，你只看结果');
+            return;
+        }
         this.showModal('📊 年终统计：数据魔术', '你的硬指标差点没达标？没事——统计口径可以调整。每一个"调整"都会让政绩更漂亮，但也会增加你的心虚值。');
 
         // 渲染 loading 状态
@@ -849,6 +900,11 @@ const SpecialEvents = {
 
     // ============ 5. 巡视检查 ============
     startInspection(game, risk) {
+        // 巡视：处级以上才有可能
+        if (game.state.player.rankId < 4) {
+            this._showNotApplicable(game, '巡视检查', '基层干部一般不被巡视');
+            return;
+        }
         this.showModal('🔍 巡视组进驻', '巡视组到了。所有的"工作"都将被检查。');
 
         if (!this._setBody(
