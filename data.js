@@ -389,12 +389,13 @@ const RELATED_DEPTS = [
 ];
 
 // 统计口径调整选项（数据魔术师用）
+// 降低心虚值增长：每项 1-5，选 5 项约 +12~18（合理）
 const DATA_MAGIC_OPTIONS = [
-    { id: 'pots', text: '居民阳台盆栽计入绿化面积', guilt: 5, perf: 8, satire: '你家阳台的多肉也算' },
-    { id: 'base', text: '将基数从总面积改为"适宜绿化面积"', guilt: 8, perf: 12, satire: '选择性计算' },
-    { id: 'double', text: '已绿化项目按双倍计入', guilt: 10, perf: 15, satire: '一个公园算两次' },
-    { id: 'include', text: '将周边农田纳入辖区统计', guilt: 6, perf: 10, satire: '隔壁的菜地也是绿的' },
-    { id: 'season', text: '春季数据替代年终考核', guilt: 4, perf: 6, satire: '4 月数据最好看' },
+    { id: 'pots', text: '居民阳台盆栽计入绿化面积', guilt: 2, perf: 8, satire: '你家阳台的多肉也算' },
+    { id: 'base', text: '将基数从总面积改为"适宜绿化面积"', guilt: 3, perf: 12, satire: '选择性计算' },
+    { id: 'double', text: '已绿化项目按双倍计入', guilt: 4, perf: 15, satire: '一个公园算两次' },
+    { id: 'include', text: '将周边农田纳入辖区统计', guilt: 2, perf: 10, satire: '隔壁的菜地也是绿的' },
+    { id: 'season', text: '春季数据替代年终考核', guilt: 2, perf: 6, satire: '就看运气加持你多久' },
     { id: 'exclude', text: '将枯死苗木从总量中扣除', guilt: -3, perf: -5, satire: '让数据回到真实' },
 ];
 

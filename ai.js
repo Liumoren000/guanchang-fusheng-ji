@@ -614,8 +614,8 @@ ${usedTopics || '（无）'}
 ## 重要
 - 必须返回完整 JSON
 - 不要在 JSON 外面加任何文字
-- 至少 2 个选项 guilt ≥ 10（重口味）
-- 至少 2 个选项 guilt ≤ 5（轻度调整）`;
+- 至少 2 个选项 guilt ≥ 3（中等造假）
+- 至少 2 个选项 guilt ≤ 2（轻度调整）`;
     },
 
     parseDataMagicResponse(text) {

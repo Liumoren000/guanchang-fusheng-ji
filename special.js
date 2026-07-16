@@ -812,9 +812,9 @@ const SpecialEvents = {
         game.log('📊 年终数据魔术：调整 ' + result.count + ' 项');
 
         // 处分判定
-        if (result.count >= 5) {
+        if (result.count >= 7) {
             game.recordDisciplinary('DATA_FAKE_EXTREME', '数据造假太过分，被巡视组盯上');
-        } else if (result.count >= 3) {
+        } else if (result.count >= 5) {
             game.recordDisciplinary('DATA_FAKE_MANY', '数据造假被上级发现');
         }
 

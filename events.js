@@ -11,7 +11,7 @@ const EVENTS = [
         desc: '辖区有一段路坑坑洼洼，群众投诉不断。领导把任务交给你：<span class="quote">"小张，你负责把这个事儿解决一下。"</span><br><br>你看着那段 200 米的烂路，盘算着时间和精力。',
         choices: [
             { text: '【老实人】蹲现场盯施工，催工程队加班加点', effects: { perf: 5, rep: 5, cln: 2 }, hint: '踏实肯干，但政绩一般' },
-            { text: '【留痕派】草草铺柏油 + 拉横幅拍照 + 写 3000 字创新汇报', effects: { perf: 25, rel: 5, guilt: 8 }, hint: '领导赏识度暴增，坑依然在' },
+            { text: '【留痕派】草草铺柏油 + 拉横幅拍照 + 写 3000 字创新汇报', effects: { perf: 25, rel: 5, guilt: 4 }, hint: '领导赏识度暴增，坑依然在' },
             { text: '【外包】找关系户施工队，让他们赚点，但质量得保证', effects: { perf: 12, rel: 3, cln: -3 } },
         ]
     },
@@ -23,7 +23,7 @@ const EVENTS = [
         choices: [
             { text: '【老实人】如实汇报：建议给基层更多时间', effects: { rep: 3, perf: -5, rel: -5 } },
             { text: '【常规迎检】精心准备汇报材料、确定参观路线、彩排问答', effects: { perf: 12, rel: 5, guilt: 3 } },
-            { text: '【完美包装】连夜把借来的垃圾桶贴上编号，每个村安排"临时演员"', effects: { perf: 30, rel: 8, guilt: 12 }, hint: '检查团非常满意，本地媒体要采访你' },
+            { text: '【完美包装】连夜把借来的垃圾桶贴上编号，每个村安排"临时演员"', effects: { perf: 30, rel: 8, guilt: 6 }, hint: '检查团非常满意，本地媒体要采访你' },
         ]
     },
 
@@ -34,7 +34,7 @@ const EVENTS = [
         choices: [
             { text: '【老实人】如实写：暴露问题，提出改进', effects: { rep: 4, perf: -3, cln: 3 } },
             { text: '【春秋笔法】用"稳中有进""逆势上扬"等模糊表述', effects: { perf: 8, guilt: 2 } },
-            { text: '【数字魔术】"圆满完成""超额完成"换种说法即可', effects: { perf: 18, rel: 4, guilt: 8 } },
+            { text: '【数字魔术】"圆满完成""超额完成"换种说法即可', effects: { perf: 18, rel: 4, guilt: 4 } },
         ]
     },
 
@@ -44,7 +44,7 @@ const EVENTS = [
         desc: '某省级媒体记者要来做"基层治理创新"专题报道。宣传部希望"亮点突出"。<br><br>你手里其实没什么亮点。',
         choices: [
             { text: '【老实人】如实介绍：基层工作繁琐，难以出彩', effects: { rep: 5, perf: -3 } },
-            { text: '【包装】提前布置"示范点"，安排"群众演员"接受采访', effects: { perf: 20, rel: 8, guilt: 10, rep: -2 } },
+            { text: '【包装】提前布置"示范点"，安排"群众演员"接受采访', effects: { perf: 20, rel: 8, guilt: 5, rep: -2 } },
             { text: '【回避】婉拒采访，理由是"工作太忙"', effects: { rel: 2, perf: 2 } },
         ]
     },
