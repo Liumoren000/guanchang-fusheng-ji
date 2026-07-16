@@ -81,7 +81,7 @@ const SpecialEvents = {
     // ============ 1. 推诿扯皮 ============
     startPassingBuck(game) {
         // 推诿扯皮：基层到副处都合适
-        if (game.state.player.rankId > 5) {
+        if (game.state.player.rankId > 6) {
             this._showNotApplicable(game, '推诿扯皮', '这个级别遇到的问题不一样了');
             return;
         }
@@ -287,11 +287,11 @@ const SpecialEvents = {
     // ============ 2. 有关部门 ============
     startRelatedDept(game) {
         // 副处以上才有"部门间互相推诿"
-        if (game.state.player.rankId < 3) {
+        if (game.state.player.rankId < 4) {
             this._showNotApplicable(game, '有关部门', '基层主要是跟群众打交道，部门推诿是处级以上的事');
             return;
         }
-        if (game.state.player.rankId > 10) {
+        if (game.state.player.rankId > 11) {
             this._showNotApplicable(game, '有关部门', '你这个级别，秘书会帮你搞定');
             return;
         }
@@ -448,7 +448,7 @@ const SpecialEvents = {
     // ============ 3. 会场 QTE ============
     startMeetingQTE(game) {
         // 会场：科级以上
-        if (game.state.player.rankId < 2) {
+        if (game.state.player.rankId < 3) {
             this._showNotApplicable(game, '重要会议', '科员主要是听会，不用发言');
             return;
         }
@@ -670,11 +670,11 @@ const SpecialEvents = {
     // ============ 4. 数据魔术师 ============
     startDataMagic(game) {
         // 数据魔术：科级到省部级都适用（越高级越精彩）
-        if (game.state.player.rankId < 2) {
+        if (game.state.player.rankId < 3) {
             this._showNotApplicable(game, '年终统计', '科员不需要做统计报告');
             return;
         }
-        if (game.state.player.rankId > 12) {
+        if (game.state.player.rankId > 13) {
             this._showNotApplicable(game, '年终统计', '部长级的统计有专人负责，你只看结果');
             return;
         }
@@ -885,7 +885,7 @@ const SpecialEvents = {
     // ============ 5. 巡视检查 ============
     startInspection(game, risk) {
         // 巡视：处级以上才有可能
-        if (game.state.player.rankId < 4) {
+        if (game.state.player.rankId < 5) {
             this._showNotApplicable(game, '巡视检查', '基层干部一般不被巡视');
             return;
         }
@@ -1115,7 +1115,7 @@ const SpecialEvents = {
         }
 
         // 检查重大违规：直接出局
-        if ((game.state.player.cln <= 5 && game.state.player.rankId >= 6) ||
+        if ((game.state.player.cln <= 5 && game.state.player.rankId >= 7) ||
             (game.state.player.cln <= 0)) {
             game.endGame(ENDING.GRAND_CORRUPTION);
             this.hideModal();
