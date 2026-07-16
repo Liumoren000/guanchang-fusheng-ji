@@ -399,6 +399,15 @@ this.state = {
         // 检查结局
         if (this.checkEnding()) return;
 
+        // **每 2 年（4 回合）自动触发组织部考核**（不等玩家点选项）
+        if (this.state.player.turn > 0 && this.state.player.turn % TIME_CFG.promotionInterval === 0 &&
+            this.state.player.rankId < RANKS.length - 1) {
+            this.log('🏛 组织上正在考虑干部调整...');
+            this.renderPromotionLoading();
+            await this.checkPromotion();
+            return;
+        }
+
         // 检查贵人出现（async，可能等 AI）
         await this.checkMentorAppear();
         // 如果有贵人事件在等待显示，跳过抽普通事件
@@ -805,12 +814,7 @@ this.state = {
         // 检查结局
         if (this.checkEnding()) return;
 
-        // 检查晋升机会
-        if (this.state.player.turn > 0 && this.state.player.turn % TIME_CFG.promotionInterval === 0) {
-            this.state.pendingPromotion = true;
-            await this.checkPromotion();
-            return;
-        }
+        // 晋升检查移到 nextTurn 里（每 2 年自动触发，不依赖玩家点选项）
 
         // 进入下一回合
         setTimeout(() => this.nextTurn(), 300);
