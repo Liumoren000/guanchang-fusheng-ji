@@ -943,11 +943,12 @@ const SpecialEvents = {
             { title: '🚨 纪委问话', prompt: '你被纪委约谈。气氛凝重。对方问："有群众反映你近期与某企业有不正当资金往来，请说明情况。"', options: [
                 { text: '【坦白】承认错误，上缴所有问题款项', effects: { cln: 5, perf: -5, guilt: -30 } },
                 { text: '【狡辩】矢口否认，坚称清白', effects: { cln: -10, perf: -3, guilt: 15 } },
-                { text: '【找关系】打电话给"上面"的人', effects: { cln: -15, rel: 3, guilt: 10, money: -5000 } },
+                { text: '【💰 花钱找关系】花 5 万请老领导出面', _bribeDiscipline: true, effects: { rel: 3, guilt: 10 } },
             ]},
             { title: '🚨 资金核查', prompt: '纪委要求你说明某笔账目。你知道那笔钱有问题。', options: [
                 { text: '【如实交代】配合调查，退回相关款项', effects: { cln: 8, perf: -3, guilt: -20, money: -10000 } },
                 { text: '【转移话题】试图把问题推给前任', effects: { cln: -5, rep: -3, guilt: 5 } },
+                { text: '【💰 花钱压下去】花 5 万堵嘴', _bribeDiscipline: true, effects: { perf: -2, guilt: 15 } },
                 { text: '【装糊涂】表示不记得了', effects: { cln: -8, perf: -2, guilt: 10 } },
             ]},
             { title: '🚨 廉政谈话', prompt: '纪委找你做"预防式廉政谈话"，暗示你已经进入他们的视野。', options: [
@@ -983,8 +984,37 @@ const SpecialEvents = {
         });
     },
 
+    // 渲染纪委"花钱化解"结果
+    renderDisciplineResult(title, msg) {
+        if (!this._setBody(
+            '<div class="ending-box-inner">' +
+                '<h2>' + title + '</h2>' +
+                '<p style="margin: 20px 0; color: #ccc; line-height: 1.8; white-space: pre-wrap;">' + msg + '</p>' +
+                '<button class="primary-btn" id="dr-continue">继续</button>' +
+            '</div>',
+            null
+        )) return;
+        document.getElementById('dr-continue').addEventListener('click', () => {
+            this.hideModal();
+            // 找 game 实例（在 setup.html 直接访问会失败）
+            const game = window.Game;
+            if (game) game.nextTurn();
+        });
+    },
+
     handleDisciplineChoice(game, opt) {
         const p = game.state.player;
+
+        // 处理特殊动作：花钱化解纪委
+        if (opt._bribeDiscipline) {
+            const result = game.bribeDiscipline();
+            if (result.success) {
+                this.renderDisciplineResult('😌 关系起作用了', '你花了大价钱请老领导出面，他给纪委打了招呼。调查不了了之。\n\n⚠️ 但你的心虚值又上升了');
+            } else {
+                this.renderDisciplineResult('💥 关系没压住', '行贿纪委被查处！' + (result.reason || '') + '\n\n撤职处分 + 罚款');
+            }
+            return;
+        }
 
         // 应用效果
         for (const [k, v] of Object.entries(opt.effects)) {
@@ -996,10 +1026,8 @@ const SpecialEvents = {
 
         // 记录处分
         if (opt.effects.cln >= 5) {
-            // 主动配合：减分
             game.recordDisciplinary('RED_ENVELOPE_CAUGHT', '主动配合纪委调查');
         } else if (opt.effects.cln <= -5) {
-            // 狡辩/找关系：升级处分
             if (p.guilt > 50) {
                 game.recordDisciplinary('INSPECTION_CAUGHT_SEVERE', '纪委检查发现问题');
             } else {
@@ -1007,12 +1035,10 @@ const SpecialEvents = {
             }
         }
 
-        // 检查中途结局
         if (game.state.disciplinaryLevel >= 4) {
-            return;  // 已跳到撤职结局
+            return;
         }
 
-        // 总结
         const effectsStr = Object.entries(opt.effects)
             .map(([k, v]) => STAT_NAMES[k] + (v > 0 ? '+' : '') + v)
             .filter(s => !s.includes('undefined'))

@@ -753,10 +753,69 @@ this.state = {
         });
     },
 
+    // 买官成功结果
+    renderBuyPromotionSuccess() {
+        const p = this.state.player;
+        document.getElementById('event-title').textContent = '🎉 跑官成功';
+        document.getElementById('event-desc').innerHTML =
+            '<div style="text-align:center; padding: 30px 0;">' +
+            '<div style="font-size: 60px;">🎉</div>' +
+            '<p style="margin-top: 20px; color: #7ed321; font-size: 18px;">恭喜！你已晋升为 <b>' + RANKS[p.rankId].name + '</b></p>' +
+            '<p style="margin-top: 10px; color: #888;">背后那位"伯乐"给你腾了个位置</p>' +
+            '<p style="margin-top: 20px; color: #d4af37;">⚠️ 心虚值大幅上升，廉洁度下降</p>' +
+            '</div>';
+        document.getElementById('event-choices').innerHTML =
+            '<button class="choice-btn" id="buy-ok"><div>接收新职务</div></button>';
+        document.getElementById('buy-ok').addEventListener('click', () => {
+            this.renderStats();
+            this.renderPlayerInfo();
+            this.renderContacts();
+            this.renderPromotion();
+            setTimeout(() => this.nextTurn(), 500);
+        });
+    },
+
+    // 买官失败结果
+    renderBuyPromotionFailure(result) {
+        document.getElementById('event-title').textContent = '💥 跑官失败';
+        document.getElementById('event-desc').innerHTML =
+            '<div style="text-align:center; padding: 30px 0;">' +
+            '<div style="font-size: 60px;">💥</div>' +
+            '<p style="margin-top: 20px; color: #ff6b6b; font-size: 18px;">' + (result.reason || '失败') + '</p>' +
+            '<p style="margin-top: 20px; color: #888;">钱花了，没办成事</p>' +
+            '</div>';
+        document.getElementById('event-choices').innerHTML =
+            '<button class="choice-btn" id="buy-fail"><div>继续</div></button>';
+        document.getElementById('buy-fail').addEventListener('click', () => {
+            this.renderStats();
+            this.renderPlayerInfo();
+            this.renderContacts();
+            this.renderPromotion();
+            setTimeout(() => this.nextTurn(), 500);
+        });
+    },
+
     // 处理玩家选择
     async handleChoice(event, choice) {
         // 记录剧情标记
         this.detectStoryFlags(event, choice);
+
+        // 处理特殊动作：跑官买官
+        if (choice._buyPromotion) {
+            const result = this.buyPromotion(choice._buyPromotion);
+            if (result.success) {
+                this.renderBuyPromotionSuccess();
+            } else {
+                this.renderBuyPromotionFailure(result);
+            }
+            return;
+        }
+
+        // 处理特殊动作：收集贿赂
+        if (choice._collectBribe) {
+            const source = choice._collectSource || '对方';
+            this.collectBribe(choice._collectBribe, source);
+        }
 
         // 记录事件到历史
         this.state.eventHistory.push({
@@ -932,6 +991,100 @@ this.state = {
         this.renderStats();
         this.renderContacts();
         return true;
+    },
+
+    // 索贿：向下级/商人要钱
+    collectBribe(amount, source) {
+        const p = this.state.player;
+        const config = BRIBE_SYSTEM.AMOUNTS;
+
+        // 根据金额选配置
+        let cfg;
+        if (amount <= 3000) cfg = config.small;
+        else if (amount <= 10000) cfg = config.medium;
+        else if (amount <= 30000) cfg = config.large;
+        else cfg = config.huge;
+
+        p.money += amount;
+        p.guilt = Math.min(100, p.guilt + cfg.guilt);
+        p.cln = Math.max(0, p.cln + cfg.cln);
+        this.state.totalBribes = (this.state.totalBribes || 0) + amount;
+        this.log(`💰 收受 ${source} 贿赂 ${amount} 元 → 心虚+${cfg.guilt}，廉洁${cfg.cln}`);
+        this.renderStats();
+    },
+
+    // 跑官买官
+    buyPromotion(amount) {
+        const p = this.state.player;
+
+        // 找对应配置
+        const opts = BRIBE_SYSTEM.BUY_PROMOTION.options;
+        const opt = opts.find(o => o.amount === amount) || opts[0];
+
+        if (p.money < amount) {
+            this.log(`❌ 跑官失败：余额不足（需要 ${amount} 元）`);
+            return { success: false, reason: '余额不足' };
+        }
+
+        p.money -= amount;
+        this.state.totalBribes = (this.state.totalBribes || 0) + amount;
+        this.log(`💸 跑官：花 ${amount} 元打点上级...`);
+
+        // 掷骰子
+        const success = Math.random() < opt.successRate;
+
+        if (success) {
+            // 成功：跳过考核晋升
+            const oldRank = RANKS[p.rankId].name;
+            p.rankId++;
+            const newRank = RANKS[p.rankId].name;
+            p.guilt = Math.min(100, p.guilt + 20);
+            p.cln = Math.max(0, p.cln - 10);
+            this.log(`🎉 跑官成功：${oldRank} → ${newRank}（心虚+20，廉洁-10）`);
+            this.state.recentEvents.justPromoted = true;
+            this.state._promotionFlagTurn = p.turn;
+            return { success: true };
+        } else {
+            // 失败
+            const reported = Math.random() < BRIBE_SYSTEM.BUY_PROMOTION.reportedChance;
+            if (reported) {
+                this.log('💥 跑官失败被举报！纪委介入！');
+                this.recordDisciplinary('INSPECTION_CAUGHT_SEVERE', '跑官买官被查处');
+                p.guilt = Math.min(100, p.guilt + 30);
+                return { success: false, reason: '被举报查处' };
+            } else {
+                this.log('😮 跑官失败但没被发现，但钱已花。');
+                p.guilt = Math.min(100, p.guilt + 10);
+                return { success: false, reason: '没被发现但钱没了' };
+            }
+        }
+    },
+
+    // 花钱化解纪委
+    bribeDiscipline() {
+        const p = this.state.player;
+        const cfg = DISCIPLINE_COMMISSION.BRIBE_OUT;
+        if (p.money < cfg.cost) {
+            this.log('❌ 钱不够化解纪委');
+            return { success: false, reason: '余额不足' };
+        }
+
+        p.money -= cfg.cost;
+        this.log(`💸 花 ${cfg.cost} 元找关系，希望压下去...`);
+
+        // 成功率 = 基础 + 降低系数（钱多不多都 50%）
+        const success = Math.random() < cfg.successBase;
+
+        if (success) {
+            this.log('😌 关系起作用了，纪委调查不了了之。');
+            p.guilt = Math.min(100, p.guilt + 15);  // 心里更虚
+            return { success: true };
+        } else {
+            this.log('💥 关系没压住，反而被揭发！');
+            this.recordDisciplinary('INSPECTION_CAUGHT_SEVERE', '行贿纪委被查处');
+            p.guilt = Math.min(100, p.guilt + 25);
+            return { success: false, reason: '行贿被查' };
+        }
     },
 
     // 心虚值下降：主动坦白

@@ -6,6 +6,46 @@
 const EVENTS = [
     // ============ 入门级事件（科员-副科）============
     {
+        id: 'collect_bribe_construction',
+        title: '🤝 工程老板来访',
+        desc: '一个本地的建筑老板来到你办公室，关上门后说：<span class="quote">"领导，我那个项目多亏您关照。一点心意，不成敬意。"</span>他推过来一个信封。<br><br>信封鼓鼓的，目测至少 3 万。',
+        choices: [
+            { text: '【拒收】"你拿回去，这是规矩。"', effects: { cln: 5, rep: 3, guilt: 0 } },
+            { text: '【暗示】"你这个项目……后续还有什么打算？"', effects: { money: 10000, guilt: 4, cln: -3 } },
+            { text: '【收下】笑纳并示意他坐', effects: { money: 30000, guilt: 8, cln: -5, rel: 5 } },
+            { text: '【狮子大开口】"你这个意思……还差点意思。"', effects: { money: 100000, guilt: 15, cln: -10, rel: 8 } },
+        ],
+        minRank: 4, maxRank: 10,
+    },
+
+    {
+        id: 'collect_bribe_land',
+        title: '🏘 土地出让金"感谢"',
+        desc: '某房地产老板约你打高尔夫，<span class="quote">"领导，最近那块地的事多亏您帮忙。一点茶水费，您别嫌弃。"</span>推过来一张银行卡。<br><br>秘书在你耳边悄悄说：<span class="quote">"里面至少 10 万。"</span>',
+        choices: [
+            { text: '【推回去】"这不合适。"', effects: { cln: 8, rep: 5, guilt: 0 } },
+            { text: '【只喝茶】推掉卡，留下礼', effects: { rel: 5, perf: 2, guilt: 2 } },
+            { text: '【收下】收卡回家', effects: { money: 100000, guilt: 15, cln: -10, rel: 8 } },
+        ],
+        minRank: 6, maxRank: 10,
+    },
+
+    {
+        id: 'buy_promotion_offer',
+        title: '📞 "上面有人找你"',
+        desc: '一个老朋友私下给你打电话：<span class="quote">"兄弟，最近有个机会，要不要试试？我认识组织部的 XX，需要的话我帮你引荐。花费嘛……准备好 5-10 万就行。"</span><br><br>你心动吗？',
+        choices: [
+            { text: '【正路】走正常考核程序', effects: { rep: 3, perf: 5, guilt: 0 } },
+            { text: '【小打小闹】1 万试试水', effects: { money: -10000 } },
+            { text: '【中度公关】3 万上道', effects: { money: -30000 } },
+            { text: '【重金开路】5 万砸下去', effects: { money: -50000 } },
+            { text: '【孤注一掷】10 万赌一把', effects: { money: -100000 } },
+        ],
+        minRank: 1, maxRank: 13,
+    },
+
+// ============ 入门级事件（科员-副科）============
+    {
         id: 'fix_road',
         title: '修补坑洼路面', maxRank: 5,
         desc: '辖区有一段路坑坑洼洼，群众投诉不断。领导把任务交给你：<span class="quote">"小张，你负责把这个事儿解决一下。"</span><br><br>你看着那段 200 米的烂路，盘算着时间和精力。',

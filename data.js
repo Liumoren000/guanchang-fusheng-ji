@@ -158,6 +158,41 @@ const DISCIPLINE_COMMISSION = {
         REPORTED: { minGuilt: 30, chance: 0.1, label: '被举报' },
     },
     INTERVAL: 8,  // 至少 8 回合间隔
+    // 花钱化解（行贿纪委）
+    BRIBE_OUT: {
+        cost: 50000,           // 5万
+        successBase: 0.5,      // 50% 基础成功率
+        failure: 'INSPECTION_CAUGHT_SEVERE',  // 失败触发撤职
+    },
+};
+
+// 贪腐系统
+const BRIBE_SYSTEM = {
+    // 索贿场景
+    SHKOUQIAN_INTERVAL: 8,    // 每 8 回合可能触发
+    SHKOUQIAN_MIN_RANK: 2,    // 科长以上能向下要钱
+    SHKOUQIAN_CHANCE: 0.4,    // 40% 概率触发
+    // 金额与心虚值
+    AMOUNTS: {
+        small: { money: 3000, guilt: 2, cln: -1, label: '小红包' },
+        medium: { money: 10000, guilt: 4, cln: -3, label: '项目好处费' },
+        large: { money: 30000, guilt: 8, cln: -5, label: '大额回扣' },
+        huge: { money: 100000, guilt: 15, cln: -10, label: '天价贿赂' },
+    },
+    // 跑官买官
+    BUY_PROMOTION: {
+        // 金额 → 成功率
+        // 1万: 10%, 3万: 30%, 5万: 50%, 10万: 100%
+        // 失败 → 撤职处分
+        options: [
+            { amount: 10000, successRate: 0.10, label: '小打小闹（1万）' },
+            { amount: 30000, successRate: 0.30, label: '中度公关（3万）' },
+            { amount: 50000, successRate: 0.50, label: '重金开路（5万）' },
+            { amount: 100000, successRate: 1.00, label: '孤注一掷（10万）' },
+        ],
+        // 发现概率：失败时 50% 被举报 → 撤职
+        reportedChance: 0.5,
+    },
 };
 
 // 心虚值风险等级
