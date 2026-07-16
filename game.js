@@ -111,6 +111,21 @@ const Game = {
         document.getElementById('restart-btn').addEventListener('click', () => this.restart());
         document.querySelector('.close-modal').addEventListener('click', () => this.hideHelp());
 
+        // 测试模式
+        const testBtn = document.getElementById('test-mode-btn');
+        if (testBtn) testBtn.addEventListener('click', () => this.openTestMode());
+        const testClose = document.getElementById('test-mode-close');
+        if (testClose) testClose.addEventListener('click', () => this.closeTestMode());
+        const testStart = document.getElementById('test-start-btn');
+        if (testStart) testStart.addEventListener('click', () => this.startTestMode('custom'));
+        const testPreset = document.getElementById('test-preset-btn');
+        if (testPreset) testPreset.addEventListener('click', () => this.startTestMode('max'));
+
+        // 测试模式 - 事件按钮
+        document.querySelectorAll('.test-event-btn').forEach(btn => {
+            btn.addEventListener('click', () => this.triggerTestEvent(btn.dataset.event));
+        });
+
         // AI 设置
         document.getElementById('ai-btn').addEventListener('click', () => this.showAISettings());
         document.getElementById('ai-close').addEventListener('click', () => this.hideAISettings());
@@ -255,6 +270,211 @@ const Game = {
     showScreen(screenId) {
         document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
         document.getElementById(screenId).classList.add('active');
+    },
+
+    // 测试模式入口
+    openTestMode() {
+        // 填充职级下拉框
+        const sel = document.getElementById('test-rank');
+        sel.innerHTML = '';
+        RANKS.forEach((r, idx) => {
+            const opt = document.createElement('option');
+            opt.value = idx;
+            opt.textContent = `${r.name}（level ${r.level}）`;
+            sel.appendChild(opt);
+        });
+        sel.value = '7';  // 默认副市长
+
+        // 显示 modal
+        document.getElementById('test-mode-modal').classList.add('active');
+    },
+
+    // 关闭测试模式
+    closeTestMode() {
+        document.getElementById('test-mode-modal').classList.remove('active');
+    },
+
+    // 应用测试模式设置 + 开始游戏
+    startTestMode(preset) {
+        const cfg = preset === 'max' ? {
+            name: '测试员',
+            rank: 14,  // 总理
+            age: 60,
+            perf: 100, rel: 100, rep: 100, cln: 100,
+            sen: 200, guilt: 0, favor: 50,
+            money: 10000000,
+            disc: 0,
+            addMentors: true,
+        } : {
+            name: document.getElementById('test-name').value || '测试员',
+            rank: parseInt(document.getElementById('test-rank').value),
+            age: parseInt(document.getElementById('test-age').value),
+            perf: parseInt(document.getElementById('test-perf').value),
+            rel: parseInt(document.getElementById('test-rel').value),
+            rep: parseInt(document.getElementById('test-rep').value),
+            cln: parseInt(document.getElementById('test-cln').value),
+            sen: parseInt(document.getElementById('test-sen').value),
+            guilt: parseInt(document.getElementById('test-guilt').value),
+            favor: parseInt(document.getElementById('test-favor').value),
+            money: parseInt(document.getElementById('test-money').value),
+            disc: parseInt(document.getElementById('test-disc').value),
+            addMentors: false,
+        };
+
+        // 关闭测试 modal
+        this.closeTestMode();
+
+        // 初始化 state（不读 UI 选项，直接用 cfg）
+        const bgConfig = BACKGROUNDS[0];  // 默认无加成
+        const diffConfig = DIFFICULTY['normal'];
+
+        // 强制启用 AI
+        AIProvider.loadConfig();
+
+        this.state = {
+            player: {
+                name: cfg.name,
+                rankId: cfg.rank,
+                age: cfg.age,
+                turn: cfg.sen * 2,  // turn 反映 sen（每 2 回合 = 1 年）
+                yearTurn: 0,
+                perf: cfg.perf, rel: cfg.rel, rep: cfg.rep, cln: cfg.cln,
+                sen: cfg.sen, guilt: cfg.guilt, favor: cfg.favor,
+                money: cfg.money, bg: 0,
+            },
+            difficulty: 'normal',
+            diffConfig,
+            log: [],
+            contacts: this.initContacts(),
+            mentors: [],
+            appearedMentors: [],
+            lastMentorEventTurn: 0,
+            pendingPromotion: false,
+            retired: false,
+            ending: null,
+            corruptionCount: 0,
+            goodDeedCount: 0,
+            specialEventCount: 0,
+            yearEndProcessed: {},
+            eventHistory: [],
+            disciplinaryLevel: cfg.disc,
+            disciplinaryHistory: cfg.disc > 0 ? [{ type: 'test', msg: '测试设置', turn: 0 }] : [],
+            warningCount: cfg.disc >= 2 ? 3 : 0,
+            reprimandCount: cfg.disc >= 3 ? 2 : 0,
+            lastDisciplineTurn: -100,
+            totalBribes: 0,
+            lastCleanTurn: 0,
+            recentEvents: {
+                justPromoted: false,
+                justCorrupted: false,
+                justInspected: false,
+                aboutToRetire: cfg.age >= 55,
+                firedInLastThree: false,
+            },
+        };
+
+        this.log(`🧪 测试模式启动：${cfg.name}，${RANKS[cfg.rank].name}，${cfg.age}岁`);
+
+        // 一键满级：加 4 个满好感的贵人
+        if (cfg.addMentors) {
+            ['王伯乐', '李书记', '赵部长', '老首长'].forEach((name, i) => {
+                const tpl = MENTOR_TEMPLATES[i];
+                this.state.mentors.push({
+                    ...tpl,
+                    name: name,
+                    favor: 100,
+                    appearedTurn: 0,
+                    isAI: true,
+                });
+                this.state.appearedMentors.push(tpl.id);
+            });
+            this.log('🤝 已添加 4 个满好感度贵人');
+        }
+
+        this.showScreen('game-screen');
+        this.renderAll();
+
+        // 渲染欢迎事件
+        this.renderEvent({
+            title: '🧪 测试模式就绪',
+            desc: `<div style="text-align:center; padding: 20px 0;">
+                <div style="font-size: 50px;">🧪</div>
+                <p>当前职级：<b style="color:#d4af37;">${RANKS[cfg.rank].name}</b></p>
+                <p>年龄：${cfg.age}岁</p>
+                <p>属性：政绩${cfg.perf} | 人脉${cfg.rel} | 口碑${cfg.rep} | 廉洁${cfg.cln}</p>
+                <p>资历：${cfg.sen} 月 | 资产：${cfg.money.toLocaleString()} 元</p>
+                <p style="margin-top: 15px; color:#888;">点击下方按钮触发特定事件，或选普通选项推进游戏</p>
+            </div>`,
+            choices: [
+                { text: '🎲 抽 1 个普通事件', effects: {} },
+                { text: '📋 选 1 个 AI 生成事件', effects: {} },
+                { text: '⏭ 推进 1 回合（可能触发考核）', effects: {} },
+            ],
+        });
+    },
+
+    // 触发特定事件（测试模式用）
+    triggerTestEvent(eventName) {
+        const game = this;
+        const p = this.state.player;
+        const SE = window.SpecialEvents;
+
+        switch (eventName) {
+            case '推诿扯皮':
+                SE.startPassingBuck(this);
+                break;
+            case '有关部门':
+                SE.startRelatedDept(this);
+                break;
+            case '会场 QTE':
+                SE.startMeetingQTE(this);
+                break;
+            case '数据魔术':
+                SE.startDataMagic(this);
+                break;
+            case '巡视检查':
+                SE.startInspection(this, getGuiltRiskLevel(p.guilt));
+                break;
+            case '纪委检查':
+                SE.startDisciplineCommission(this);
+                break;
+            case '过年贵人':
+                if (this.state.mentors.length === 0) {
+                    this.state.mentors.push({
+                        ...MENTOR_TEMPLATES[0], name: '王伯乐', favor: 80, appearedTurn: 0, isAI: true,
+                    });
+                    this.state.appearedMentors.push(MENTOR_TEMPLATES[0].id);
+                }
+                SE.triggerMentorMaintenance();
+                break;
+            case '履新':
+                this.showNewPostEvent(RANKS[p.rankId], null);
+                break;
+            case '随机事件':
+                this.fetchAndRenderEvent();
+                break;
+            case '10个事件':
+                const eventsHtml2 = '<div style="text-align:center;"><h3>10 个事件预览</h3>';
+                const avail = EVENTS.filter(e => isEventAvailable(e, this.state));
+                const samp = avail.sort(() => Math.random() - 0.5).slice(0, 10);
+                const html2 = samp.map((e, i) =>
+                    `<div style="text-align:left; padding: 8px; margin: 5px 0; background:rgba(0,0,0,0.3); border-radius:3px;">
+                        <b>${i+1}. ${e.title}</b>
+                        <div style="color:#888; font-size:12px;">${(e.desc || '').substring(0, 80)}...</div>
+                    </div>`
+                ).join('');
+                this._setBody(
+                    '<div style="text-align:center;"><h3>10 个事件预览（职级：' + RANKS[p.rankId].name + '）</h3>' +
+                    html2 +
+                    '<button class="primary-btn" id="test-10-ok">继续</button></div>',
+                    this
+                );
+                document.getElementById('test-10-ok').addEventListener('click', () => {
+                    this.hideModal();
+                    this.nextTurn();
+                });
+                break;
+        }
     },
 
     // 开始游戏

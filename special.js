@@ -97,30 +97,14 @@ const SpecialEvents = {
                     '<div style="font-size:40px;">🔥</div>' +
                     '<div style="margin-top:15px;">AI 正在准备今日投诉件...</div>' +
                 '</div>' +
-            '</div>',
+             '</div>',
             game
         );
 
         // 异步加载
         this.loadPassingBuckData(game);
     },
-        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
-        let complaints;
 
-        if (useAI) {
-            try {
-                const data = await AIProvider.generatePassingBuck(game.state);
-                complaints = data.complaints;
-            } catch (e) {
-                console.warn('AI 推诿扯皮失败，使用本地:', e.message);
-                complaints = this.generateComplaints(game);
-            }
-        } else {
-            complaints = this.generateComplaints(game);
-        }
-
-        this.renderPassingBuck(game, complaints);
-    },
 
     renderPassingBuck(game, complaints) {
         const state = {
@@ -1161,3 +1145,6 @@ const SpecialEvents = {
         });
     },
 };
+
+// 暴露到全局
+window.SpecialEvents = SpecialEvents;

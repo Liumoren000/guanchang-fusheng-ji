@@ -14,37 +14,38 @@
     <div id="app">
         <!-- 标题画面 -->
         <div id="title-screen" class="screen active">
-            <div class="title-box">
-                <h1 class="game-title">官场浮生记</h1>
-                <p class="subtitle">一个关于选择、命运与茶杯的职场故事</p>
-                <div class="title-warning">
-                    <p>⚠ 本游戏纯属虚构讽刺，请勿对号入座</p>
-                    <p>⚠ 游戏中所有事件均为虚构，不代表现实</p>
-                </div>
-                <div class="char-creation">
-                    <h3>创建角色</h3>
-                    <input type="text" id="player-name" placeholder="请输入你的名字" maxlength="6" value="张三">
-                    <div class="background-select">
-                        <label>出身背景：</label>
-                        <select id="player-bg">
-                            <option value="0">普通家庭（无加成）</option>
-                            <option value="1">官宦世家（人脉+10）</option>
-                            <option value="2">商贾之后（资历+10）</option>
-                            <option value="3">名校博士（政绩+10）</option>
-                            <option value="4">烈士遗孤（口碑+15）</option>
-                        </select>
-                    </div>
-                    <div class="difficulty-select">
-                        <label>难度：</label>
-                        <select id="difficulty">
-                            <option value="easy">简单（容错率高）</option>
-                            <option value="normal" selected>普通（真实官场）</option>
-                            <option value="hard">困难（步步惊心）</option>
-                        </select>
-                    </div>
-                    <button id="start-btn" class="primary-btn">开始仕途</button>
-                </div>
+<div class="title-box">
+            <h1 class="game-title">官场浮生记</h1>
+            <p class="subtitle">一个关于选择、命运与茶杯的职场故事</p>
+            <div class="title-warning">
+                <p>⚠ 本游戏纯属虚构讽刺，请勿对号入座</p>
+                <p>⚠ 游戏中所有事件均为虚构，不代表现实</p>
             </div>
+            <div class="char-creation">
+                <h3>创建角色</h3>
+                <input type="text" id="player-name" placeholder="请输入你的名字" maxlength="6" value="张三">
+                <div class="background-select">
+                    <label>出身背景：</label>
+                    <select id="player-bg">
+                        <option value="0">普通家庭（无加成）</option>
+                        <option value="1">官宦世家（人脉+10）</option>
+                        <option value="2">商贾之后（资历+10）</option>
+                        <option value="3">名校博士（政绩+10）</option>
+                        <option value="4">烈士遗孤（口碑+15）</option>
+                    </select>
+                </div>
+                <div class="difficulty-select">
+                    <label>难度：</label>
+                    <select id="difficulty">
+                        <option value="easy">简单（容错率高）</option>
+                        <option value="normal" selected>普通（真实官场）</option>
+                        <option value="hard">困难（步步惊心）</option>
+                    </select>
+                </div>
+                <button id="start-btn" class="primary-btn">开始仕途</button>
+                <button id="test-mode-btn" class="test-mode-btn">🧪 测试模式（挑职级）</button>
+            </div>
+        </div>
         </div>
 
         <!-- 主游戏画面 -->
@@ -303,7 +304,88 @@
             </div>
         </div>
 
-        <!-- 特殊事件模态框 -->
+        <!-- 测试模式模态框 -->
+        <div id="test-mode-modal" class="modal">
+            <div class="modal-content modal-content-wide">
+                <span class="close-modal" id="test-mode-close">&times;</span>
+                <h2>🧪 测试模式</h2>
+                <p style="color:#888; margin-bottom: 15px;">直接设定职级和属性，测试各职级的事件和机制</p>
+
+                <div class="test-grid">
+                    <div class="test-section">
+                        <h3>📋 基础设置</h3>
+                        <div class="test-field">
+                            <label>玩家名字：</label>
+                            <input type="text" id="test-name" value="测试员" maxlength="6">
+                        </div>
+                        <div class="test-field">
+                            <label>职级：</label>
+                            <select id="test-rank"></select>
+                        </div>
+                        <div class="test-field">
+                            <label>年龄：</label>
+                            <input type="number" id="test-age" value="35" min="22" max="60">
+                        </div>
+                    </div>
+
+                    <div class="test-section">
+                        <h3>📊 属性（0-100）</h3>
+                        <div class="test-field"><label>政绩：</label><input type="number" id="test-perf" value="50" min="0" max="100"></div>
+                        <div class="test-field"><label>人脉：</label><input type="number" id="test-rel" value="50" min="0" max="100"></div>
+                        <div class="test-field"><label>口碑：</label><input type="number" id="test-rep" value="50" min="0" max="100"></div>
+                        <div class="test-field"><label>廉洁：</label><input type="number" id="test-cln" value="80" min="0" max="100"></div>
+                        <div class="test-field"><label>资历（月）：</label><input type="number" id="test-sen" value="0" min="0" max="300"></div>
+                    </div>
+
+                    <div class="test-section">
+                        <h3>🔒 隐藏数值</h3>
+                        <div class="test-field"><label>心虚值：</label><input type="number" id="test-guilt" value="0" min="0" max="100"></div>
+                        <div class="test-field"><label>人情代币：</label><input type="number" id="test-favor" value="10" min="0" max="50"></div>
+                        <div class="test-field"><label>资产（元）：</label><input type="number" id="test-money" value="100000" min="0" max="10000000"></div>
+                        <div class="test-field"><label>处分等级：</label>
+                            <select id="test-disc">
+                                <option value="0">0 - 清白</option>
+                                <option value="1">1 - 警告</option>
+                                <option value="2">2 - 记过</option>
+                                <option value="3">3 - 记大过</option>
+                                <option value="4">4 - 撤职</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="test-section">
+                        <h3>🎬 特殊事件触发</h3>
+                        <p style="color:#888; font-size:12px; margin-bottom: 10px;">点击按钮立即触发对应事件</p>
+                        <div class="test-event-buttons">
+                            <button class="test-event-btn" data-event="推诿扯皮">🔥 推诿扯皮</button>
+                            <button class="test-event-btn" data-event="有关部门">🌀 有关部门</button>
+                            <button class="test-event-btn" data-event="会场 QTE">🎤 会场 QTE</button>
+                            <button class="test-event-btn" data-event="数据魔术">📊 数据魔术</button>
+                            <button class="test-event-btn" data-event="巡视检查">🔍 巡视检查</button>
+                            <button class="test-event-btn" data-event="纪委检查">🚨 纪委检查</button>
+                            <button class="test-event-btn" data-event="过年贵人">🧧 贵人拜年</button>
+                            <button class="test-event-btn" data-event="履新">🎉 履新场景</button>
+                        </div>
+                        <div class="test-field" style="margin-top: 15px;">
+                            <label>刷出随机事件：</label>
+                            <button class="test-event-btn" data-event="随机事件">🎲 抽 1 个</button>
+                            <button class="test-event-btn" data-event="10个事件">📚 抽 10 个</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="test-actions">
+                    <button class="primary-btn" id="test-start-btn">▶ 开始测试</button>
+                    <button class="primary-btn" id="test-preset-btn">⚡ 一键满级（测试所有）</button>
+                </div>
+                <p class="test-hint">
+                    💡 提示：测试模式所有修改只在当前会话有效，不会保存。<br>
+                    "一键满级"自动生成 4 个满好感度的贵人，可测试所有特殊事件。
+                </p>
+            </div>
+        </div>
+
+<!-- 特殊事件模态框 -->
         <div id="special-event-modal" class="modal">
             <div class="modal-content modal-content-wide">
                 <span class="close-modal" id="special-close">&times;</span>
@@ -330,10 +412,10 @@
         } catch (e) {}
     })();
 </script>
-<script src="data.js?v=3"></script>
-    <script src="events.js?v=3"></script>
-    <script src="special.js?v=3"></script>
-    <script src="ai.js?v=3"></script>
-    <script src="game.js?v=3"></script>
+<script src="data.js?v=4"></script>
+    <script src="events.js?v=4"></script>
+    <script src="special.js?v=4"></script>
+    <script src="ai.js?v=4"></script>
+    <script src="game.js?v=4"></script>
 </body>
 </html>

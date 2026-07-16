@@ -1636,6 +1636,116 @@ body {
     font-size: 28px;
 }
 
+/* 测试模式 */
+.test-mode-btn {
+    margin-top: 12px;
+    padding: 10px 25px;
+    background: transparent;
+    color: #9013fe;
+    border: 1px dashed #9013fe;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.2s;
+    width: 100%;
+}
+
+.test-mode-btn:hover {
+    background: rgba(144, 19, 254, 0.1);
+    color: #d4af37;
+    border-color: #d4af37;
+}
+
+.test-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 15px;
+    margin-bottom: 15px;
+}
+
+.test-section {
+    background: rgba(0, 0, 0, 0.3);
+    padding: 12px;
+    border: 1px solid #444;
+    border-radius: 4px;
+}
+
+.test-section h3 {
+    color: #d4af37;
+    font-size: 14px;
+    margin-bottom: 10px;
+    border-bottom: 1px dotted #555;
+    padding-bottom: 5px;
+}
+
+.test-field {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 6px;
+    font-size: 13px;
+}
+
+.test-field label {
+    color: #ccc;
+    min-width: 70px;
+    font-size: 12px;
+}
+
+.test-field input,
+.test-field select {
+    flex: 1;
+    padding: 5px 8px;
+    background: #1a1410;
+    border: 1px solid #555;
+    color: #e0e0e0;
+    font-size: 12px;
+}
+
+.test-field input:focus,
+.test-field select:focus {
+    outline: none;
+    border-color: #d4af37;
+}
+
+.test-event-buttons {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+}
+
+.test-event-btn {
+    padding: 8px;
+    background: rgba(212, 175, 55, 0.1);
+    border: 1px solid #d4af37;
+    color: #d4af37;
+    cursor: pointer;
+    font-size: 12px;
+    transition: all 0.2s;
+}
+
+.test-event-btn:hover {
+    background: rgba(212, 175, 55, 0.3);
+    color: #fff;
+}
+
+.test-actions {
+    display: flex;
+    gap: 10px;
+    margin: 20px 0;
+}
+
+.test-actions .primary-btn {
+    flex: 1;
+    margin: 0;
+}
+
+.test-hint {
+    color: #888;
+    font-size: 12px;
+    border-top: 1px dotted #555;
+    padding-top: 10px;
+}
+
 .effect-list {
     display: flex;
     justify-content: center;
