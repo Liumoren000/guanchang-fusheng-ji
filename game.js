@@ -569,7 +569,8 @@ this.state = {
 
     // 初始化关系网
     initContacts() {
-        return CONTACT_TEMPLATES.slice(0, 5).map(t => ({
+        const src = (typeof BASELINE_NPCS !== 'undefined') ? BASELINE_NPCS : (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : (typeof CONTACT_TEMPLATES !== 'undefined' ? CONTACT_TEMPLATES : []);
+        return src.slice(0, 5).map(t => ({
             ...t,
             currentRel: t.baseRel,
             alive: true,
@@ -767,11 +768,110 @@ this.state = {
         this.renderEvent(event);
     },
 
+    // 根据职级获取对应 NPC 池
+    getNpcPoolForRank(rankId) {
+        if (typeof NPC_POOLS === 'undefined') return null;
+        if (rankId <= 2) return NPC_POOLS.low;
+        if (rankId <= 6) return NPC_POOLS.mid;
+        if (rankId <= 10) return NPC_POOLS.high;
+        return NPC_POOLS.top;
+    },
+
+    // AI 全流程生成 NPC（按职级）
+    async generateNpcPoolByAI(rankId) {
+        if (!window.AIProvider || !AIProvider.generateNpcPool) return null;
+        try {
+            const rankName = (typeof RANKS !== 'undefined' ? RANKS[rankId]?.name : '某职级') || '某职级';
+            const p = this.state.player;
+            const prompt = {
+                rankId: rankId,
+                rankName: rankName,
+                oldNpcs: Object.entries(p._npcFavor || {}).map(([id, f]) => ({
+                    id, finalFavor: f, inHistory: (p._npcHistory || []).some(h => h.npcId === id),
+                })),
+                recentEvents: (p._npcHistory || []).slice(-5),
+            };
+            const npcs = await window.AIProvider.generateNpcPool(prompt);
+            return npcs;
+        } catch (e) {
+            console.warn('AI NPC 生成失败:', e.message);
+            return null;
+        }
+    },
+
+    // 按职级激活 NPC 池（首次访问该职级时调用）
+    async activateNpcPoolForRank(newRankId) {
+        const p = this.state.player;
+        // 已激活过该职级
+        if (p._activatedRanks && p._activatedRanks.includes(newRankId)) return;
+        if (!p._activatedRanks) p._activatedRanks = [];
+
+        // 先尝试 AI 生成
+        const aiNpcs = await Game.generateNpcPoolByAI(newRankId);
+        if (aiNpcs && aiNpcs.length > 0) {
+            this._applyNpcPool(aiNpcs, newRankId, true);
+            return;
+        }
+
+        // Fallback：用本地 NPC 池
+        const newPool = this.getNpcPoolForRank(newRankId);
+        if (!newPool || newPool.length === 0) return;
+        this._applyNpcPool(newPool, newRankId, false);
+    },
+
+    // 应用 NPC 池（内部方法）
+    _applyNpcPool(newPool, newRankId, isAI) {
+        const p = this.state.player;
+        if (typeof p._npcFavor === 'undefined') p._npcFavor = {};
+        if (!p._npcHistory) p._npcHistory = [];
+
+        // 转移旧 NPC 到历史
+        const oldIds = Object.keys(p._npcFavor);
+        oldIds.forEach(npcId => {
+            if (!p._npcHistory.some(h => h.npcId === npcId)) {
+                p._npcHistory.push({
+                    npcId: npcId,
+                    finalFavor: p._npcFavor[npcId],
+                    rank: newRankId - 1,
+                });
+            }
+        });
+
+        // 保留 spouse 和 old_pro 的好感
+        const preserveIds = ['spouse', 'old_pro'];
+        const preserved = {};
+        preserveIds.forEach(npcId => {
+            if (p._npcFavor[npcId] !== undefined) {
+                preserved[npcId] = p._npcFavor[npcId];
+            }
+        });
+
+        // 切换
+        const activated = {};
+        newPool.forEach(npc => {
+            if (preserved[npc.id] !== undefined && preserved[npc.id] > 60) {
+                activated[npc.id] = { ...npc, baseFavor: preserved[npc.id] };
+            } else {
+                activated[npc.id] = { ...npc };
+            }
+        });
+
+        p._npcFavor = {};
+        Object.entries(activated).forEach(([k, v]) => { p._npcFavor[k] = v.baseFavor; });
+        p._activatedRanks.push(newRankId);
+        const src = isAI ? 'AI 生成' : '本地预设';
+        this.log('🔄 职级 ' + newRankId + ' 关系网重建（' + src + '）：' + Object.keys(activated).map(id => activated[id].name).join('、'));
+        this.renderContacts();
+    },
+
     // 触发"维护 NPC"事件（核心 6 个 NPC）
     triggerMentorMaintenance(npcId) {
         const p = this.state.player;
-        // 6 个核心 NPC 列表
-        const npcs = (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : (typeof CONTACT_TEMPLATES !== 'undefined' ? CONTACT_TEMPLATES : []);
+        // 6 个核心 NPC 列表（按职级动态）
+        let npcs = this.getNpcPoolForRank(p.rankId);
+        if (!npcs || npcs.length === 0) {
+            npcs = (typeof BASELINE_NPCS !== 'undefined') ? BASELINE_NPCS : ((typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : (typeof CONTACT_TEMPLATES !== 'undefined' ? CONTACT_TEMPLATES : []));
+        }
         if (npcs.length === 0) return;
 
         // 选 NPC（指定或随机）
@@ -1713,6 +1813,7 @@ this.state = {
             p.rankId = RANKS.indexOf(nextRank);
             p.sen = 0;
             p.guilt = Math.max(0, p.guilt - 3);
+            this.activateNpcPoolForRank(p.rankId);
             this.renderStats();
             this.renderPlayerInfo();
             this.renderPromotion();
@@ -1724,6 +1825,7 @@ this.state = {
                 p.rankId = RANKS.indexOf(nextRank);
                 p.sen = 0;
                 p.rel = Math.min(100, p.rel + 8);
+                this.activateNpcPoolForRank(p.rankId);
                 this.renderStats();
                 this.renderPlayerInfo();
                 this.renderPromotion();
@@ -2077,7 +2179,7 @@ this.state = {
         }
 
         // 核心 6 NPC（按职级相关的核心关系）
-        const coreNpcs = (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : [];
+        const coreNpcs = (typeof BASELINE_NPCS !== 'undefined') ? BASELINE_NPCS : (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : [];
         if (coreNpcs.length > 0) {
             html += '<li style="list-style:none; padding: 8px 0; color:#d4af37; font-weight:bold; border-bottom: 1px solid #333;">🤝 核心关系</li>';
             const p2 = this.state.player;

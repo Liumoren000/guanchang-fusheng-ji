@@ -277,9 +277,9 @@ const ENDING_TEXTS = {
     },
 };
 
-// 核心关系网（固定 6 个 NPC，永久存在）
-// 设计原则：每个 NPC 有清晰的"性格"和"诉求"，互动有真实后果
-const CORE_NPCS = [
+// 基层版 NPC 池（rank 0-2 科级以下）
+// 玩家起步时用这 6 个。晋升后根据 NPC_POOLS 替换
+const BASELINE_NPCS = [
     {
         id: 'boss',
         name: '王主任',
@@ -348,9 +348,50 @@ const CORE_NPCS = [
     },
 ];
 
+// 按职级分的 NPC 池（晋升时换）
+// 保留 1-2 个"老关系"（老婆/老同事），其余根据职级替换
+const NPC_POOLS = {
+    // 基层：科员/副科/科长
+    low: [
+        { id: 'boss',      name: '王主任',  title: '直属科长',   icon: '👔',  personality: '务实求稳',     baseFavor: 50, needs: '下属扛事' },
+        { id: 'deputy',    name: '老李',    title: '副科长',     icon: '🧓',  personality: '圆滑老练',     baseFavor: 45, needs: '想接位' },
+        { id: 'colleague', name: '小张',    title: '同科室科员', icon: '👨‍💼',  personality: '年轻上进',     baseFavor: 55, needs: '想站队' },
+        { id: 'old_pro',   name: '赵师傅',  title: '老同事',     icon: '👴',  personality: '沉默寡言',     baseFavor: 50, needs: '安稳退休' },
+        { id: 'business',  name: '陈总',    title: '本地商人',   icon: '🤝',  personality: '逐利',         baseFavor: 30, needs: '拿项目' },
+        { id: 'spouse',    name: '你老婆',  title: '配偶',       icon: '💑',  personality: '关心家庭',     baseFavor: 60, needs: '多陪家' },
+    ],
+    // 中层：副处-副局
+    mid: [
+        { id: 'boss',      name: '马局长',    title: '分管副局长',   icon: '👔',  personality: '重视业绩',     baseFavor: 50, needs: '你的政绩' },
+        { id: 'deputy',    name: '张副',     title: '其他副局长',   icon: '🧓',  personality: '想接位',       baseFavor: 40, needs: '抢你功劳' },
+        { id: 'colleague', name: '小林',     title: '科室主任',     icon: '👨‍💼', personality: '老油条',       baseFavor: 50, needs: '站队' },
+        { id: 'old_pro',   name: '赵师傅',  title: '已退休（顾问）', icon: '👴',  personality: '沉默寡言',     baseFavor: 50, needs: '偶尔走动' },
+        { id: 'business',  name: '张老板',  title: '建筑商',       icon: '🤝',  personality: '精明',         baseFavor: 30, needs: '工程项目' },
+        { id: 'spouse',    name: '你老婆',  title: '配偶',         icon: '💑',  personality: '关心家庭',     baseFavor: 60, needs: '多陪家' },
+    ],
+    // 厅局级：副市长-省长
+    high: [
+        { id: 'boss',      name: '省委常委',  title: '分管副省长',  icon: '👔',  personality: '政治老练',     baseFavor: 50, needs: '你的忠诚' },
+        { id: 'deputy',    name: '副秘书长',  title: '省委副秘书长', icon: '🧓',  personality: '八面玲珑',     baseFavor: 45, needs: '信息渠道' },
+        { id: 'colleague', name: '市长',     title: '省会城市市长', icon: '👨‍💼', personality: '能吏',         baseFavor: 50, needs: '政绩联动' },
+        { id: 'old_pro',   name: '赵老',     title: '退休老领导',   icon: '👴',  personality: '德高望重',     baseFavor: 50, needs: '尊重' },
+        { id: 'business',  name: '集团董事长', title: '上市集团老板', icon: '🤝',  personality: '老狐狸',       baseFavor: 25, needs: '政商关系' },
+        { id: 'spouse',    name: '你老婆',  title: '配偶（省城）', icon: '💑',  personality: '省长夫人',     baseFavor: 60, needs: '稳定' },
+    ],
+    // 省部级：副部长-总理
+    top: [
+        { id: 'boss',      name: '政治局常委', title: '某常委',     icon: '👔',  personality: '深不可测',     baseFavor: 50, needs: '中央信任' },
+        { id: 'deputy',    name: '副总理',  title: '某副总理',     icon: '🧓',  personality: '务实',         baseFavor: 45, needs: '接班' },
+        { id: 'colleague', name: '省委书记', title: '某省委书记',   icon: '👨‍💼', personality: '封疆大吏',     baseFavor: 50, needs: '政绩' },
+        { id: 'old_pro',   name: '老首长',  title: '已退常委',     icon: '👴',  personality: '一言九鼎',     baseFavor: 50, needs: '尊重' },
+        { id: 'business',  name: '央企掌门',  title: '央企董事长',   icon: '🤝',  personality: '红顶商人',     baseFavor: 20, needs: '政策红利' },
+        { id: 'spouse',    name: '你夫人',  title: '高干夫人',     icon: '💑',  personality: '得体',         baseFavor: 60, needs: '稳定体面' },
+    ],
+};
+
 // 维护事件池（按关系触发）
 // 兼容旧名（保留旧 initContacts 调用）
-const CONTACT_TEMPLATES = CORE_NPCS;
+const CONTACT_TEMPLATES = BASELINE_NPCS;
 
 // 核心 NPC 互动剧情（按关系网设计）
 // 每个 NPC 有独立剧情线，包含连续场景和明确后果
@@ -707,50 +748,16 @@ const LOCATIONS = [
     '未知维度',                 // 彩蛋
 ];
 
+
 function getLocationByRank(rankId) {
     return LOCATIONS[Math.min(rankId, LOCATIONS.length - 1)];
 }
-// 把所有 const 暴露到 window（让其他 script 文件能访问）
-['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK', 'DISCIPLINARY',
- 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
- 'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
- 'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
- 'ENDING', 'ENDING_TEXTS', 'MONEY'
-].forEach(function(k) {
-    try { if (typeof window[k] === 'undefined' && typeof eval(k) !== 'undefined') window[k] = eval(k); } catch(e) {}
-});
 
-// 把所有 const 暴露到 window
-['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK', 'DISCIPLINARY',
- 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
- 'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
- 'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS',
- 'ENDING', 'ENDING_TEXTS'
-].forEach(function(k) {
-    try { if (typeof window[k] === 'undefined' && typeof eval(k) !== 'undefined') window[k] = eval(k); } catch(e) {}
-});
-
-// 把所有 const 暴露到 window（让其他 script 文件能访问）
+// 暴露所有 const 到 window（让其他 script 文件能访问）
 (function() {
     const keys = ['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK',
         'DISCIPLINARY', 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
-        'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
-        'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
-        'ENDING', 'ENDING_TEXTS', 'getLocationByRank'];
-    keys.forEach(function(k) {
-        try {
-            if (typeof window[k] === 'undefined' && typeof eval('typeof ' + k) !== 'undefined' && eval('typeof ' + k) !== 'undefined') {
-                window[k] = eval(k);
-            }
-        } catch (e) {}
-    });
-})();
-
-// 暴露到 window
-(function() {
-    const keys = ['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK',
-        'DISCIPLINARY', 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
-        'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
+        'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'BASELINE_NPCS', 'NPC_POOLS', 'SEASONS',
         'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
         'ENDING', 'ENDING_TEXTS', 'getLocationByRank'];
     keys.forEach(function(k) {

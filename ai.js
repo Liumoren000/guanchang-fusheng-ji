@@ -1202,6 +1202,86 @@ ${tier} - ${tierDesc}
         return this.parseMentorResponse(text);
     },
 
+    // ============ 按职级生成 NPC 池（玩家晋升时调用）============
+    buildNpcPoolPrompt(ctx) {
+        const oldNpcsText = (ctx.oldNpcs || []).map(n => {
+            return n.id + ' (好感 ' + n.finalFavor + ', ' + (n.inHistory ? '已退场' : '当前') + ')';
+        }).join('\n');
+
+        return `你是《中国公务员升职模拟器》的"NPC 编排师"。
+
+## 玩家新职级
+${ctx.rankName}（level ${ctx.rankId}）
+
+## 旧 NPC（即将退场，请保留 1-2 个）
+${oldNpcsText || '（无，这是新职级）'}
+
+## 历史
+近期 NPC 历史：${JSON.stringify(ctx.recentEvents || [])}
+
+## 你的任务
+为新职级生成 6 个核心 NPC（带互动剧情线）。
+
+## 要求
+1. 保留 1-2 个旧 NPC（如配偶、老同事），好感继承
+2. 其他 NPC 按新职级匹配（如省部级要有省委常委、央企老板等）
+3. 每个 NPC 必须有：
+   - id（字符串，2-20 字符）
+   - name（2-3 字中文姓名）
+   - title（职位）
+   - icon（1 个 emoji）
+   - personality（一句话描述）
+   - baseFavor（40-60）
+   - needs（1 句话，NPC 的诉求）
+4. 关系网要真实：上下级、同事、利益相关方
+5. 符合该职级：基层/中层/厅局级/省部级 风格各异
+
+## 输出 JSON
+{
+  "npcs": [
+    {"id": "boss", "name": "...", "title": "...", "icon": "👔", "personality": "...", "baseFavor": 50, "needs": "..."},
+    ...
+  ]
+}`;
+    },
+
+    parseNpcPoolResponse(text) {
+        const jsonStr = this.extractJSON(text);
+        if (!jsonStr) throw new Error('未找到 JSON');
+        let json;
+        try { json = JSON.parse(jsonStr); }
+        catch (e) {
+            try { json = JSON.parse(this.tryFixJSON(jsonStr)); }
+            catch (e2) { throw new Error('JSON 解析失败: ' + e.message); }
+        }
+        if (!Array.isArray(json.npcs)) throw new Error('npcs 数组缺失');
+        const validIcons = /^[\u{1F300}-\u{1F9FF}]|[\u{2600}-\u{27BF}]|[\u{1F000}-\u{1F2FF}]|[\u{1F600}-\u{1F64F}]|[\u{1F900}-\u{1F9FF}]|[\u{1FA00}-\u{1FA6F}]|[\u{1F680}-\u{1F6FF}]/u;
+        return json.npcs.map((n, i) => {
+            return {
+                id: String(n.id || ('npc_' + i)),
+                name: String(n.name || '某人'),
+                title: String(n.title || '某职'),
+                icon: String(n.icon || '👤'),
+                personality: String(n.personality || '未知'),
+                baseFavor: Math.max(20, Math.min(80, parseInt(n.baseFavor) || 50)),
+                needs: String(n.needs || '合作'),
+            };
+        });
+    },
+
+    async generateNpcPool(ctx) {
+        if (!this.config.enabled || !this.config.apiKey) {
+            throw new Error('AI 未启用');
+        }
+        const prompt = this.buildNpcPoolPrompt(ctx);
+        const messages = [
+            { role: 'system', content: '你是 NPC 编排师，输出严格 JSON。' },
+            { role: 'user', content: prompt },
+        ];
+        const text = await this.call(messages, { temperature: 1.0, max_tokens: 1500 });
+        return this.parseNpcPoolResponse(text);
+    },
+
     // 缓存键（基于玩家状态哈希）
     cacheKey(gameState) {
         const p = gameState.player;
