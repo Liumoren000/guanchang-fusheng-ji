@@ -1,7 +1,6 @@
 // =====================================================
 // 游戏核心逻辑
 // =====================================================
-
 const Game = {
     state: null,
 
@@ -597,24 +596,21 @@ this.state = {
 
     // 推进回合
     async nextTurn() {
-        // 推进时间
-        this.state.player.yearTurn++;
-        if (this.state.player.yearTurn >= TIME_CFG.turnsPerYear) {
-            this.state.player.yearTurn = 0;
-            const p = this.state.player;
+        // 推进时间（每回合 = 1 季）
+        const p = this.state.player;
+        p.turn++;
+        p.sen += TIME_CFG.senPerTurn;  // +1 月
+
+        // 每 4 回合 = 1 年
+        p.yearTurn = (p.yearTurn + 1) % TIME_CFG.turnsPerYear;
+        if (p.yearTurn === 0) {
             p.age++;
-            p.sen += TIME_CFG.senPerYear;
-
-            // 每年发工资（半年发一次）
+            // 年终：发全年工资 + 心虚自然衰减
             const salary = RANKS[p.rankId].salary;
-            const halfYear = Math.round(salary / 2);
-            p.money += halfYear;
-            this.log(`💰 半年工资 +${halfYear} 元`);
-
-            // 每年心虚值自然衰减（用更智能的公式）
+            p.money += salary;
+            this.log(`💰 年终工资 +${salary.toLocaleString()} 元`);
             this.naturalGuiltDecay();
         }
-        this.state.player.turn++;
 
         // 检查结局
         if (this.checkEnding()) return;
@@ -642,9 +638,19 @@ this.state = {
         // 抽事件（AI 或本地）
         await this.fetchAndRenderEvent();
 
-        // 维护贵人事件：每年底（yearTurn 0 时）随机触发
+        // 核心 NPC 互动：每 2 回合 50% 概率触发一次
+        if (this.state.player.turn % 2 === 0 && this.state.player.turn > 0) {
+            if (Math.random() < 0.5) {
+                setTimeout(() => {
+                    if (!document.getElementById('special-event-modal').classList.contains('active')) {
+                        this.triggerMentorMaintenance();
+                    }
+                }, 2000);
+            }
+        }
+
+        // 贵人也定期维护（兼容老逻辑）
         if (this.state.player.yearTurn === 0 && this.state.mentors.length > 0) {
-            // 30% 概率触发维护事件
             if (Math.random() < 0.3) {
                 setTimeout(() => {
                     if (!document.getElementById('special-event-modal').classList.contains('active')) {
@@ -761,32 +767,92 @@ this.state = {
         this.renderEvent(event);
     },
 
-    // 触发"维护贵人"事件（每年或特定时机）
-    triggerMentorMaintenance() {
-        if (this.state.mentors.length === 0) return;
+    // 触发"维护 NPC"事件（核心 6 个 NPC）
+    triggerMentorMaintenance(npcId) {
+        const p = this.state.player;
+        // 6 个核心 NPC 列表
+        const npcs = (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : (typeof CONTACT_TEMPLATES !== 'undefined' ? CONTACT_TEMPLATES : []);
+        if (npcs.length === 0) return;
 
-        // 随机选一个贵人
-        const mentor = this.state.mentors[Math.floor(Math.random() * this.state.mentors.length)];
+        // 选 NPC（指定或随机）
+        let npc = null;
+        if (npcId) npc = npcs.find(n => n.id === npcId);
+        if (!npc) npc = npcs[Math.floor(Math.random() * npcs.length)];
 
-        // 好感度低时，可能触发负面事件
-        if (mentor.favor < 30) {
-            this.triggerMentorDiscontent(mentor);
-            return;
+        // 获取该 NPC 的事件池
+        const events = (typeof MAINTENANCE_EVENTS !== 'undefined') ? MAINTENANCE_EVENTS[npc.id] : null;
+        if (!events || !events.prompts || events.prompts.length === 0) return;
+
+        // 好感度（从 player 状态读，初始化为 baseFavor）
+        if (typeof p._npcFavor === 'undefined') p._npcFavor = {};
+        if (typeof p._npcFavor[npc.id] === 'undefined') p._npcFavor[npc.id] = npc.baseFavor;
+
+        // 好感度低时负面事件概率提升
+        let eventPool = events.prompts;
+        if (p._npcFavor[npc.id] < 30) {
+            // 好感低时，1/3 概率触发冷淡事件
+            if (Math.random() < 0.3) {
+                this._triggerNPCDiscontent(npc);
+                return;
+            }
         }
 
-        // 选一个维护事件模板
-        const template = MENTOR_MAINTENANCE_EVENTS[Math.floor(Math.random() * MENTOR_MAINTENANCE_EVENTS.length)];
+        // 选一个 prompt
+        const prompt = eventPool[Math.floor(Math.random() * eventPool.length)];
+        const choices = prompt.options.map((opt, i) => ({
+            text: opt.text,
+            effects: opt.effects || {},
+            _npcFavor: opt._npcFavor || (opt.text.includes('婉拒') || opt.text.includes('拖延') ? -5 : 0),
+            _npcId: npc.id,
+            _npcAction: opt.text,
+        }));
+
+        // 渲染
+        document.getElementById('event-time').textContent = this.formatTime();
+        document.getElementById('event-location').textContent = npc.title;
+        document.getElementById('event-title').textContent = events.title;
+        const pHtml = '<div class="mentor-event">' +
+            '<div class="mentor-header">' +
+            '<span class="mentor-icon-big">' + (npc.icon || '👤') + '</span>' +
+            '<span class="mentor-name-big">' + npc.name + ' <span style="color:#888;font-size:14px">（' + npc.title + '）</span></span>' +
+            '<span class="mentor-favor">好感度：' + p._npcFavor[npc.id] + '/100</span>' +
+            '</div>' +
+            '<div class="mentor-dialogue">' + prompt.p + '</div>' +
+            '<div class="mentor-personality" style="color:#888;font-size:12px;font-style:italic;">性格：' + (npc.personality || npc.baseFavor) + '</div>' +
+            '</div>';
+        document.getElementById('event-desc').innerHTML = pHtml;
+        const choicesDiv = document.getElementById('event-choices');
+        choicesDiv.innerHTML = '';
+        choices.forEach((c, i) => {
+            const btn = document.createElement('button');
+            btn.className = 'choice-btn';
+            btn.innerHTML = '<div>' + String.fromCharCode(65 + i) + '. ' + c.text + '</div>';
+            btn.addEventListener('click', () => this.handleChoice({ title: events.title, isAI: false }, c));
+            choicesDiv.appendChild(btn);
+        });
+    },
+
+    // NPC 冷淡/不满事件
+    _triggerNPCDiscontent(npc) {
+        const p = this.state.player;
+        if (typeof p._npcFavor === 'undefined') p._npcFavor = {};
+        if (typeof p._npcFavor[npc.id] === 'undefined') p._npcFavor[npc.id] = npc.baseFavor;
+
         const event = {
-            title: template.title,
-            desc: `<div class="mentor-event">${template.prompt(mentor)}</div>`,
-            choices: template.options.map((opt, i) => ({
-                text: opt.text,
-                effects: opt.effects || {},
-                _mentorFavor: opt.favor,
-                _mentorId: mentor.id,
-            })),
+            title: '⚠️ ' + npc.name + ' 的冷淡',
+            desc: '<div class="mentor-cold"><span class="mentor-icon-big">' + (npc.icon || '👤') + '</span> ' + npc.name + ' 见到你时态度很淡：<span class="quote">"哦，是你啊。最近工作忙吧？都没怎么见你……"</span><br><br>他/她对你的好感度已经降到了 <b style="color:#ff6b6b;">' + p._npcFavor[npc.id] + '</b>。如果你不修复关系，关键时刻他/她不会帮你。</div>',
+            choices: [
+                { text: '【立刻示好：承认错误】', effects: { rel: 3, rep: -2 }, _npcFavor: 15, _npcId: npc.id },
+                { text: '【私下送礼：亡羊补牢】', effects: { cln: -3, guilt: 4 }, _npcFavor: 18, _npcId: npc.id },
+                { text: '【继续疏远】', effects: {}, _npcFavor: -5, _npcId: npc.id },
+            ],
         };
         this.renderEvent(event);
+    },
+
+    // 选择 NPC 互动
+    interactWithNPC(npcId) {
+        this.triggerMentorMaintenance(npcId);
     },
 
     // 贵人不满事件（好感低时）
@@ -1091,7 +1157,19 @@ this.state = {
             }
         }
 
-        // 处理贵人好感度变化
+        // 处理 NPC 好感度变化（核心 6 NPC + 贵人）
+        if (choice._npcFavor !== undefined && choice._npcId) {
+            const p = this.state.player;
+            if (typeof p._npcFavor === 'undefined') p._npcFavor = {};
+            const npcs = (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : [];
+            const npc = npcs.find(n => n.id === choice._npcId);
+            if (npc) {
+                p._npcFavor[choice._npcId] = Math.max(0, Math.min(100, (p._npcFavor[choice._npcId] || npc.baseFavor) + choice._npcFavor));
+                this.log(`🤝 ${npc.name} 好感度: ${p._npcFavor[choice._npcId]}/100`);
+            }
+            this.renderContacts();
+        }
+        // 兼容旧贵人系统
         if (choice._mentorFavor !== undefined && choice._mentorId) {
             const mentor = this.state.mentors.find(m => m.id === choice._mentorId);
             if (mentor) {
@@ -1998,7 +2076,28 @@ this.state = {
             </li>`;
         }
 
-        // 贵人（优先显示）
+        // 核心 6 NPC（按职级相关的核心关系）
+        const coreNpcs = (typeof CORE_NPCS !== 'undefined') ? CORE_NPCS : [];
+        if (coreNpcs.length > 0) {
+            html += '<li style="list-style:none; padding: 8px 0; color:#d4af37; font-weight:bold; border-bottom: 1px solid #333;">🤝 核心关系</li>';
+            const p2 = this.state.player;
+            if (typeof p2._npcFavor === 'undefined') p2._npcFavor = {};
+            coreNpcs.forEach((npc) => {
+                const favor = p2._npcFavor[npc.id] || npc.baseFavor;
+                let statusText = '冷淡';
+                let statusColor = '#888';
+                if (favor >= 70) { statusText = '亲近'; statusColor = '#7ed321'; }
+                else if (favor >= 40) { statusText = '一般'; statusColor = '#d4af37'; }
+                else { statusText = '冷淡'; statusColor = '#ff6b6b'; }
+                html += `<li style="background: rgba(0, 0, 0, 0.2); padding: 6px 8px; border-radius: 3px; margin: 3px 0; cursor: pointer;" data-npc="${npc.id}">
+                    <div>${npc.icon} <b>${npc.name}</b> <span style="color:#888; font-size:11px;">[${npc.title}]</span></div>
+                    <div style="color:#888; font-size:11px; margin: 2px 0; font-style:italic;">${npc.personality || ''}</div>
+                    <span style="color:${statusColor}; font-size:11px;">${statusText} ${favor}/100</span>
+                </li>`;
+            });
+        }
+
+        // 贵人（AI 生成的 key mentors）
         if (this.state.mentors && this.state.mentors.length > 0) {
             html += '<li style="list-style:none; padding: 8px 0; color:#d4af37; font-weight:bold; border-bottom: 1px solid #333;">🤝 贵人</li>';
             this.state.mentors.forEach((m, idx) => {
@@ -2037,6 +2136,10 @@ this.state = {
         // 绑定金钱按钮
         list.querySelectorAll('.money-btn').forEach(btn => {
             btn.addEventListener('click', () => this.handleMoneyAction(btn.dataset.action));
+        });
+        // 绑定 NPC 互动（点击 NPC 行）
+        list.querySelectorAll('[data-npc]').forEach(el => {
+            el.addEventListener('click', () => this.interactWithNPC(el.dataset.npc));
         });
     },
 

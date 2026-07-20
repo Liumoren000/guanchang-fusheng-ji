@@ -104,25 +104,27 @@ const DIFFICULTY = {
     }
 };
 
-// 时间系统（重做）
-// 设计：1 回合 = 1 个月（更细腻）
-// 22 岁入职到 60 岁退休 = 38 年 = 456 回合
-// 每年 12 回合，每月推进
-// 资历：每年 +4 月（每 3 回合 +1 月）
+// 时间系统（春夏秋冬）
+// 1 回合 = 1 季（春夏秋冬）
+// 22 岁入职到 60 岁退休 = 38 年 = 152 回合
+// 资历每年 +4 月（每回合 +1 月）
+// 第 4 季（冬）触发年终统计
+// 时间系统（春夏秋冬）
+// 1 回合 = 1 季（春夏秋冬），1 年 = 4 回合
+// 资历每年 +4 月（每回合 +1 月）
 // 晋升窗口：资历满下一级要求时触发
-// 特殊事件：每 2-3 月随机触发
-// 年终统计：每年 12 月触发
+// 年终统计：每年第 4 季（冬）触发
 const TIME_CFG = {
     startAge: 22,
     retireAge: 60,
-    turnsPerYear: 12,        // 每月 1 回合
-    senPerTurn: 1 / 3,       // 每回合 +1/3 月（每年 +4 月）
-    specialInterval: 4,      // 每 4 回合（每季）有特殊事件概率
-    dataMagicInterval: 12,   // 每年 12 月触发年终统计
-    eventsPerWeek: 3,        // 每周 3 个事件
-    promotionWindowTurns: 6, // 晋升窗口存在 6 回合
+    turnsPerYear: 4,
+    senPerTurn: 1,
+    dataMagicInterval: 4,
+    promotionWindowTurns: 2,
 };
 
+// 季节名称
+const SEASONS = ['🌸 春', '☀️ 夏', '🍂 秋', '❄️ 冬'];
 // 隐藏数值配置
 const HIDDEN_STATS = {
     guiltMax: 100,        // 心虚值上限
@@ -212,7 +214,6 @@ function getGuiltRiskLevel(guilt) {
 }
 
 // 季节名称
-const SEASONS = ['春', '夏'];
 
 // 结局类型 key
 const ENDING = {
@@ -351,44 +352,176 @@ const CORE_NPCS = [
 // 兼容旧名（保留旧 initContacts 调用）
 const CONTACT_TEMPLATES = CORE_NPCS;
 
+// 核心 NPC 互动剧情（按关系网设计）
+// 每个 NPC 有独立剧情线，包含连续场景和明确后果
 const MAINTENANCE_EVENTS = {
+    // ========== 直属领导：王主任 ==========
     boss: {
-        title: '👔 王主任找你谈话',
+        title: '👔 王主任找你',
+        // 连续剧情线：主任→考察→退休→推荐
         prompts: [
-            { p: '小张，最近工作怎么样？局里马上要汇报材料了...', options: [
-                { text: '主动请缨：交给我吧', effects: { rel: 8, perf: 3 } },
-                { text: '汇报手头工作，等安排', effects: { rel: 1, perf: 1 } },
-                { text: '甩锅：上次那个是张处让改的', effects: { rel: -10, perf: -3 } },
+            // 工作场景
+            { p: '"小张，最近局里要汇报材料，你手头活忙得过来吗？"', options: [
+                { text: '【主动请缨】交给我吧，我能扛下来', effects: { rel: 8, perf: 5, cln: 1 } },
+                { text: '【如实汇报】有点紧，但能搞定', effects: { rel: 3, perf: 1 } },
+                { text: '【甩锅】主要卡在老李那边', effects: { rel: -8, perf: -3 } },
+                { text: '【卖惨】最近家里事多...', effects: { rel: -5, perf: -2 } },
             ] },
-            { p: '有个考察名额，但只有你和小张...', options: [
-                { text: '请主任多关照，我会加倍努力', effects: { rel: 5, cln: -2 } },
-                { text: '这是组织决定，我服从安排', effects: { rel: 2 } },
+            { p: '"局里有个考察名额，组织上在研究，你和小张都在考虑范围内。"', options: [
+                { text: '【请托】请主任多关照，我一定加倍努力', effects: { rel: 5, perf: -2, cln: -2 } },
+                { text: '【表态】听组织安排，无论谁上我都支持', effects: { rel: 3, perf: 2 } },
+                { text: '【请托+送礼】改天去您家坐坐', effects: { rel: 8, cln: -3, money: -2000, guilt: 3 } },
+            ] },
+            { p: '"你那个材料写得不错（小张的也还行），这次就让年轻人多担待。"', options: [
+                { text: '【感恩】谢谢主任栽培', effects: { rel: 5, perf: 1 } },
+                { text: '【谦让】小张也很努力，我没意见', effects: { rel: 8, perf: 2, rep: 2 } },
+                { text: '【争取】我希望多锻炼', effects: { rel: 2, perf: -1 } },
+            ] },
+            { p: '"我快到站了，下一步组织会考虑接位人选。你有什么想法？"', options: [
+                { text: '【表态】主任指哪儿我打哪儿', effects: { rel: 8, perf: 1 } },
+                { text: '【野心】我希望更进一步', effects: { rel: -3, perf: 2 } },
+                { text: '【恭维】局里离不开您这样的老同志', effects: { rel: 5 } },
+            ] },
+            { p: '"退休前我向组织推荐了你，好好干。"', options: [
+                { text: '【感动】主任的恩情我记一辈子', effects: { rel: 10, perf: 1 } },
+                { text: '【务实】我会用成绩回报您', effects: { rel: 5, perf: 3 } },
             ] },
         ],
     },
+
+    // ========== 副职：老李 ==========
     deputy: {
-        title: '🧓 老李私下找你',
+        title: '🧓 老李找你',
+        // 连续剧情线：拉拢→站队→派系斗争
         prompts: [
-            { p: '小张啊，王主任快退了，我看好你', options: [
-                { text: '谢谢李哥栽培，我也看好您', effects: { rel: 8, perf: 1 } },
-                { text: '听王主任的安排', effects: { rel: -5 } },
+            { p: '"小张啊，王主任快退了，咱们得提前布局。"', options: [
+                { text: '【靠拢】李哥您说，我听您的', effects: { rel: 8, perf: 1, guilt: 1 } },
+                { text: '【中立】这种事我看主任安排', effects: { rel: -5, perf: 0 } },
+                { text: '【试探】主任对您什么态度？', effects: { rel: 3, perf: 2 } },
+            ] },
+            { p: '"这次考察名单，老王想推小张。我觉得你应该争一下。"', options: [
+                { text: '【合作】李哥您帮我运作', effects: { rel: 10, perf: -2, cln: -3 } },
+                { text: '【婉拒】我不想跟小张撕破脸', effects: { rel: -3, rep: 2 } },
+                { text: '【阳谋】我自己找主任谈', effects: { rel: 0, perf: 5 } },
+            ] },
+            { p: '"听说你最近跟老王走得很近？"（老李的试探）', options: [
+                { text: '【安抚】没有的事，李哥您多虑了', effects: { rel: 5, perf: -2, guilt: 2 } },
+                { text: '【实话】王主任对我有知遇之恩', effects: { rel: -8, rep: 2 } },
+                { text: '【回避】工作关系而已，别想多了', effects: { rel: 1 } },
+            ] },
+            { p: '"这次局里分工调整，办公室这块我想让你负责。"', options: [
+                { text: '【接任】谢谢李哥信任', effects: { rel: 10, perf: 3, cln: -2 } },
+                { text: '【婉拒】我资历尚浅，怕担不住', effects: { rel: -2, rep: 1 } },
+                { text: '【谈条件】那科室人员我来定？', effects: { rel: 5, perf: 2 } },
             ] },
         ],
     },
-    spouse: {
-        title: '💑 你老婆电话',
+
+    // ========== 同事：小张 ==========
+    colleague: {
+        title: '👨‍💼 小张找你',
+        // 连续剧情线：竞争→合作→站队
         prompts: [
-            { p: '今晚回来吃饭吗？孩子发烧了', options: [
-                { text: '马上回', effects: { rel: 8, perf: -1 } },
-                { text: '在加班，让妈先照顾', effects: { rel: -5, perf: 2 } },
+            { p: '"哥，这次考察您看谁有戏？"', options: [
+                { text: '【谦让】你年轻有为，肯定是你', effects: { rel: 8, rep: 2 } },
+                { text: '【诚实】咱俩都有机会，看组织', effects: { rel: 2, perf: 1 } },
+                { text: '【暗示】我可能有点关系', effects: { rel: -5, perf: -2 } },
             ] },
-            { p: '孩子要上学了，学区房要 200 万', options: [
-                { text: '我来想办法', effects: { rel: 5, perf: -3, guilt: 5 } },
-                { text: '买便宜点的吧', effects: { rel: -3 } },
+            { p: '"听说你最近跟王主任走得很近，我跟李副挺熟的..."（站队试探）', options: [
+                { text: '【划清界限】咱们都好好干就行', effects: { rel: 1 } },
+                { text: '【结盟】要不我们互相照应', effects: { rel: 5, perf: -1, guilt: 2 } },
+                { text: '【拒绝】我谁都不站', effects: { rel: -3, rep: 2 } },
+            ] },
+            { p: '"我帮了你这么多，你就这么回报我？"（背刺后）', options: [
+                { text: '【道歉】对不起，我当时也是没办法', effects: { rel: -5, perf: -2 } },
+                { text: '【反击】你自己不也抢过我的功劳', effects: { rel: -10, rep: 2 } },
+                { text: '【拉拢】这次我帮你，下次互帮', effects: { rel: -3, perf: 1, guilt: 2 } },
+            ] },
+        ],
+    },
+
+    // ========== 老同事：赵师傅 ==========
+    old_pro: {
+        title: '👴 赵师傅找你',
+        // 连续剧情线：退休告别→传承
+        prompts: [
+            { p: '"小张啊，我快退休了，办公室里就你跟我还聊得来。"', options: [
+                { text: '【尊重】您是局里的宝贵财富', effects: { rel: 8, perf: 1 } },
+                { text: '【倾听】您这些年最大的感受是什么', effects: { rel: 10, perf: 2 } },
+                { text: '【务实】退休了也好，可以享福了', effects: { rel: 3, perf: 1 } },
+            ] },
+            { p: '"退休前我想告诉你几件事，是过来人的经验..."', options: [
+                { text: '【虚心】您说，我记着', effects: { rel: 10, perf: 3, rep: 1 } },
+                { text: '【感谢】师傅您放心，我记下了', effects: { rel: 8, perf: 2 } },
+            ] },
+            { p: '"小张，这个笔记本给你，是我在局里 30 年的笔记。"', options: [
+                { text: '【珍重】这比什么都珍贵', effects: { rel: 15, perf: 5 } },
+                { text: '【婉拒】这是您的心血，我不能收', effects: { rel: 8, rep: 1 } },
+            ] },
+        ],
+    },
+
+    // ========== 商人：陈总 ==========
+    business: {
+        title: '🤝 陈总找你',
+        // 连续剧情线：项目→行贿→风险→把柄
+        prompts: [
+            { p: '"小张老弟，你们那个项目我们想接，规矩你懂的。"', options: [
+                { text: '【公事公办】按程序走，公开招标', effects: { perf: 5, rep: 3, cln: 5 } },
+                { text: '【回扣暗示】按行规我们能拿多少', effects: { money: 50000, guilt: 10, cln: -10, perf: 2 } },
+                { text: '【拖延】我研究研究', effects: { perf: -2, rel: 1 } },
+            ] },
+            { p: '"上次那个项目多亏你帮忙，这张卡是点小意思。"（递卡）', options: [
+                { text: '【拒收】陈总，这不合适', effects: { rep: 3, cln: 5, rel: -5 } },
+                { text: '【收下】那我先帮你收着', effects: { money: 100000, guilt: 15, cln: -15 } },
+                { text: '【退一半】太多了，五万就够', effects: { money: 50000, guilt: 8, cln: -8 } },
+            ] },
+            { p: '"老弟，听说你们要查账？这个项目你经手过吧..."（威胁）', options: [
+                { text: '【硬刚】你威胁我？', effects: { cln: 5, rep: 3, rel: -10, perf: 3 } },
+                { text: '【妥协】你想怎样', effects: { cln: -10, guilt: 5, perf: -5 } },
+                { text: '【举报】我去纪委', effects: { cln: 10, rep: 5, rel: -15, money: -50000, guilt: -10 } },
+            ] },
+            { p: '"老弟，听说你要高升了，我给你准备了份大礼..."', options: [
+                { text: '【拒收】老陈，咱到此为止', effects: { cln: 5, rep: 3, rel: -10 } },
+                { text: '【收下】最后一次', effects: { money: 200000, guilt: 20, cln: -20 } },
+                { text: '【反水】把你之前给我的都交出去', effects: { cln: 15, perf: -5, rep: 5, rel: -20 } },
+            ] },
+        ],
+    },
+
+    // ========== 配偶：你老婆 ==========
+    spouse: {
+        title: '💑 你老婆',
+        // 连续剧情线：日常→孩子→家庭危机
+        prompts: [
+            { p: '"今晚回来吃饭吗？孩子想你了。"', options: [
+                { text: '【回家】马上回', effects: { rel: 8, perf: -1 } },
+                { text: '【加班】在赶材料，让妈先带孩子', effects: { rel: -5, perf: 2 } },
+            ] },
+            { p: '"孩子发烧了，在医院，你能来吗？"', options: [
+                { text: '【马上到】我现在就来', effects: { rel: 10, perf: -3 } },
+                { text: '【在忙】让妈先照看，我尽快', effects: { rel: -8, perf: 1, guilt: 2 } },
+            ] },
+            { p: '"孩子要上学了，学区房要 200 万，咱家存款不够..."', options: [
+                { text: '【想办法】我去找找看', effects: { rel: 5, perf: -3, guilt: 5 } },
+                { text: '【实事求是】买便宜的吧', effects: { rel: -3 } },
+                { text: '【求助】找你妈借点？', effects: { rel: -2, perf: -1 } },
+            ] },
+            { p: '"你最近是不是有什么事瞒着我？"（她发现了）', options: [
+                { text: '【坦白】我去向纪委说清楚', effects: { rel: 8, guilt: -20, perf: -10 } },
+                { text: '【否认】没有，你想多了', effects: { rel: -10, guilt: 5 } },
+                { text: '【求她帮忙】你帮我筹钱退赃', effects: { money: 200000, guilt: -10, rel: -5, perf: -5 } },
+            ] },
+            { p: '"我们离婚吧，我受不了了。"（她提出离婚）', options: [
+                { text: '【挽回】我错了，给我一次机会', effects: { rel: 10, perf: -5, guilt: -10 } },
+                { text: '【接受】好，财产怎么分', effects: { rel: -50, perf: -10, rep: -10 } },
             ] },
         ],
     },
 };
+
+// 关键人物（"贵人"/伯乐）模板 - AI 模式下动态生成，本地模式下用此 fallback
+// 每个模板定义：出现职级、影响力等级，作为 AI 生成的"骨架"
 
 // 关键人物（"贵人"/伯乐）模板 - AI 模式下动态生成，本地模式下用此 fallback
 // 每个模板定义：出现职级、影响力等级，作为 AI 生成的"骨架"
@@ -577,3 +710,54 @@ const LOCATIONS = [
 function getLocationByRank(rankId) {
     return LOCATIONS[Math.min(rankId, LOCATIONS.length - 1)];
 }
+// 把所有 const 暴露到 window（让其他 script 文件能访问）
+['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK', 'DISCIPLINARY',
+ 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
+ 'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
+ 'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
+ 'ENDING', 'ENDING_TEXTS', 'MONEY'
+].forEach(function(k) {
+    try { if (typeof window[k] === 'undefined' && typeof eval(k) !== 'undefined') window[k] = eval(k); } catch(e) {}
+});
+
+// 把所有 const 暴露到 window
+['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK', 'DISCIPLINARY',
+ 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
+ 'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
+ 'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS',
+ 'ENDING', 'ENDING_TEXTS'
+].forEach(function(k) {
+    try { if (typeof window[k] === 'undefined' && typeof eval(k) !== 'undefined') window[k] = eval(k); } catch(e) {}
+});
+
+// 把所有 const 暴露到 window（让其他 script 文件能访问）
+(function() {
+    const keys = ['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK',
+        'DISCIPLINARY', 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
+        'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
+        'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
+        'ENDING', 'ENDING_TEXTS', 'getLocationByRank'];
+    keys.forEach(function(k) {
+        try {
+            if (typeof window[k] === 'undefined' && typeof eval('typeof ' + k) !== 'undefined' && eval('typeof ' + k) !== 'undefined') {
+                window[k] = eval(k);
+            }
+        } catch (e) {}
+    });
+})();
+
+// 暴露到 window
+(function() {
+    const keys = ['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK',
+        'DISCIPLINARY', 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
+        'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'SEASONS',
+        'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
+        'ENDING', 'ENDING_TEXTS', 'getLocationByRank'];
+    keys.forEach(function(k) {
+        try {
+            if (typeof window[k] === 'undefined' && typeof eval('typeof ' + k) !== 'undefined' && eval('typeof ' + k) !== 'undefined') {
+                window[k] = eval(k);
+            }
+        } catch (e) {}
+    });
+})();
