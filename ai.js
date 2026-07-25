@@ -6,9 +6,9 @@
 const AIProvider = {
     // 配置（从 localStorage 读取）
     config: {
-        baseURL: 'https://api.openai.com/v1',
+        baseURL: 'https://api.deepseek.com/v1',
         apiKey: '',
-        model: 'gpt-4o-mini',
+        model: 'deepseek-v4-pro',
         enabled: false,        // 是否启用 AI
         interval: 1,           // 每 N 回合调用一次 AI（1=每回合）
         authType: 'bearer',    // 'bearer' | 'x-api-key' | 'custom'
@@ -32,7 +32,7 @@ const AIProvider = {
         deepseek: {
             name: 'DeepSeek',
             baseURL: 'https://api.deepseek.com/v1',
-            model: 'deepseek-chat',
+            model: 'deepseek-v4-pro',
             authType: 'bearer',
             endpoint: '/chat/completions',
         },
