@@ -199,7 +199,7 @@ const AIProvider = {
                     model: this.config.model,
                     messages,
                     temperature: options.temperature || 1.0,
-                    max_tokens: options.max_tokens || 1500,
+                    max_tokens: options.max_tokens || 3000,
                     stream: this.config.stream || false,
                     ...options.extra,
                 }),
@@ -215,7 +215,8 @@ const AIProvider = {
                 throw new Error('API 返回空响应');
             }
             success = true;
-            return data.choices[0].message.content;
+            const msg = data.choices[0].message;
+            return msg.content || msg.reasoning_content || '';
         } finally {
             // 通知状态：结束工作
             if (typeof window !== 'undefined' && window.Game) {
