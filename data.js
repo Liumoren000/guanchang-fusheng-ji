@@ -119,6 +119,7 @@ const TIME_CFG = {
     retireAge: 60,
     turnsPerYear: 4,
     senPerTurn: 1,
+    promotionInterval: 4,   // 每 4 回合（1 年）检查一次晋升
     dataMagicInterval: 4,
     promotionWindowTurns: 2,
 };
