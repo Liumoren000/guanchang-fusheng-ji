@@ -8,7 +8,7 @@ const AIProvider = {
     config: {
         baseURL: 'https://api.deepseek.com/v1',
         apiKey: '',
-        model: 'deepseek-v4-pro',
+        model: 'deepseek-v4-flash',
         enabled: false,        // 是否启用 AI
         interval: 1,           // 每 N 回合调用一次 AI（1=每回合）
         authType: 'bearer',    // 'bearer' | 'x-api-key' | 'custom'
@@ -32,7 +32,7 @@ const AIProvider = {
         deepseek: {
             name: 'DeepSeek',
             baseURL: 'https://api.deepseek.com/v1',
-            model: 'deepseek-v4-pro',
+            model: 'deepseek-v4-flash',
             authType: 'bearer',
             endpoint: '/chat/completions',
         },

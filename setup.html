@@ -97,7 +97,7 @@
     </div>
     <div class="field">
         <label>Model</label>
-        <input type="text" id="api-model" placeholder="deepseek-v4-pro">
+        <input type="text" id="api-model" placeholder="deepseek-v4-flash">
     </div>
     <div class="field">
         <label>认证方式</label>
@@ -124,7 +124,7 @@
 <script>
 const PRESETS = {
     openai: { name: 'OpenAI', baseURL: 'https://api.openai.com/v1', model: 'gpt-4o-mini', authType: 'bearer' },
-    deepseek: { name: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-v4-pro', authType: 'bearer' },
+    deepseek: { name: 'DeepSeek', baseURL: 'https://api.deepseek.com/v1', model: 'deepseek-v4-flash', authType: 'bearer' },
     kimi: { name: '月之暗面 Kimi', baseURL: 'https://api.moonshot.cn/v1', model: 'moonshot-v1-8k', authType: 'bearer' },
     zhipu: { name: '智谱 GLM', baseURL: 'https://open.bigmodel.cn/api/paas/v4', model: 'glm-4-flash', authType: 'bearer' },
     minimax: { name: 'MiniMax (官方)', baseURL: 'https://api.minimax.chat/v1', model: 'MiniMax-Text-01', authType: 'bearer' },
@@ -194,7 +194,7 @@ function collectConfig() {
     return {
         baseURL: document.getElementById('api-base').value.trim() || 'https://api.deepseek.com/v1',
         apiKey: document.getElementById('api-key').value.trim(),
-        model: document.getElementById('api-model').value.trim() || 'deepseek-v4-pro',
+        model: document.getElementById('api-model').value.trim() || 'deepseek-v4-flash',
         authType: document.getElementById('auth-type').value,
     };
 }
@@ -242,7 +242,7 @@ if (url.searchParams.get('edit') !== '1') {
     const cfg = saved ? JSON.parse(saved) : {
         baseURL: 'https://api.deepseek.com/v1',
         apiKey: DEFAULT_KEY,
-        model: 'deepseek-v4-pro',
+        model: 'deepseek-v4-flash',
         enabled: true,
         authType: 'bearer',
         interval: 1,
