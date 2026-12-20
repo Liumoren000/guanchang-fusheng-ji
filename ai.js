@@ -127,6 +127,10 @@ const AIProvider = {
         return { ok: true, preset: preset.name };
     },
 
+    isEnabled() {
+        return this.config.enabled && (this.config.authType === 'none' || !!this.config.apiKey);
+    },
+
     // 构建请求 headers
     buildHeaders() {
         const headers = {
@@ -157,6 +161,7 @@ const AIProvider = {
         try {
             const url = this.config.baseURL + this.config.endpoint;
             const res = await fetch(url, {
+                signal: AbortSignal.timeout(30000),
                 method: 'POST',
                 headers: this.buildHeaders(),
                 body: JSON.stringify({
@@ -179,7 +184,7 @@ const AIProvider = {
 
     // 发送请求
     async call(messages, options = {}) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('未设置 API Key');
         }
 
@@ -193,6 +198,7 @@ const AIProvider = {
         try {
             const url = this.config.baseURL + this.config.endpoint;
             const res = await fetch(url, {
+                signal: AbortSignal.timeout(30000),
                 method: 'POST',
                 headers: this.buildHeaders(),
                 body: JSON.stringify({
@@ -534,7 +540,7 @@ ${usedTopics || '（无）'}
 
     // 主入口：生成事件
     async generateEvent(gameState) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
 
@@ -665,7 +671,7 @@ ${usedTopics || '（无）'}
     },
 
     async generateDataMagic(gameState) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
 
@@ -748,7 +754,7 @@ ${usedTopics || '（无）'}
     },
 
     async generatePassingBuck(gameState) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
         const prompt = this.buildPassingBuckPrompt(gameState);
@@ -826,7 +832,7 @@ ${usedTopics || '（无）'}
     },
 
     async generateRelatedDept(gameState) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
         const prompt = this.buildRelatedDeptPrompt(gameState);
@@ -909,7 +915,7 @@ ${usedTopics || '（无）'}
     },
 
     async generateMeetingQTE(gameState) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
         const prompt = this.buildMeetingQTEPrompt(gameState);
@@ -1093,7 +1099,7 @@ ${allRanks}
     },
 
     async generatePromotion(gameState) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
         const prompt = this.buildPromotionPrompt(gameState);
@@ -1191,7 +1197,7 @@ ${tier} - ${tierDesc}
     },
 
     async generateMentorAppear(gameState, tier, appearAtRank) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
         const prompt = this.buildMentorPrompt(gameState, tier, appearAtRank);
@@ -1227,7 +1233,7 @@ ${oldNpcsText || '（无，这是新职级）'}
 1. 保留 1-2 个旧 NPC（如配偶、老同事），好感继承
 2. 其他 NPC 按新职级匹配（如省部级要有省委常委、央企老板等）
 3. 每个 NPC 必须有：
-   - id（字符串，2-20 字符）
+   - id（固定六个角色，各用一次：boss、deputy、colleague、old_pro、business、spouse）
    - name（2-3 字中文姓名）
    - title（职位）
    - icon（1 个 emoji）
@@ -1271,7 +1277,7 @@ ${oldNpcsText || '（无，这是新职级）'}
     },
 
     async generateNpcPool(ctx) {
-        if (!this.config.enabled || !this.config.apiKey) {
+        if (!this.isEnabled()) {
             throw new Error('AI 未启用');
         }
         const prompt = this.buildNpcPoolPrompt(ctx);

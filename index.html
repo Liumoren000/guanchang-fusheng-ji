@@ -1,6 +1,7 @@
 <!DOCTYPE html>
 <html lang="zh-CN">
 <head>
+    <meta http-equiv="Content-Security-Policy" content="script-src 'self'; object-src 'none'; base-uri 'none'; img-src 'self' data:; frame-src 'none'; form-action 'none'">
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -43,6 +44,7 @@
                     </select>
                 </div>
                 <button id="start-btn" class="primary-btn">开始仕途</button>
+                <button id="continue-btn" class="primary-btn" hidden>继续仕途</button>
                 <button id="test-mode-btn" class="test-mode-btn">🧪 测试模式（挑职级）</button>
             </div>
         </div>
@@ -204,12 +206,13 @@
                     <li><b>🔍 巡视检查</b>：心虚值过高时触发</li>
                 </ul>
                 <h4>AI 事件（可选）</h4>
-                <p>本游戏支持接入 AI 动态生成事件。每次事件会根据你的职级、属性、近期选择、剧情状态生成独特内容，不会重复。</p>
+                <p>本游戏支持接入 AI 动态生成事件。每次事件会根据你的职级、属性、近期选择、剧情状态生成剧情。</p>
                 <p>点击右上角"🤖 AI"按钮配置你的 API Key（支持任何 OpenAI 兼容接口）。</p>
                 <h4>如何玩</h4>
                 <ul>
-                    <li>每回合代表半年时间，处理一个事件</li>
-                    <li>每 1 年有晋升机会</li>
+                    <li>每回合代表一季，积累 3 个月资历，处理一个事件</li>
+                    <li>每年考核一次，达标后有晋升机会</li>
+                    <li>普通事件选择前可点击 💾 保存，刷新后从首页继续仕途</li>
                     <li>60岁退休，会触发最终结局</li>
                     <li>廉洁归零或心虚过高，触发"落马"结局</li>
                 </ul>
@@ -225,7 +228,7 @@
                 <h2>🤖 AI 事件生成</h2>
                 <p style="color:#888; margin-bottom: 15px;">
                     启用后，AI 会根据你的游戏状态动态生成独特事件。
-                    不启用时使用本地 50+ 高质量事件库（也已加入防重复机制）。
+                    不启用时使用本地 事件库（也已加入防重复机制）。
                 </p>
 
                 <div class="ai-presets">
@@ -298,7 +301,7 @@
                         <li>任何兼容 OpenAI Chat Completion 格式的 API</li>
                     </ul>
                     <p style="color:#888; font-size:13px; margin-top: 10px;">
-                        你的 API Key 仅保存在浏览器本地，不会上传到任何服务器。
+                        你的 API Key 仅保存在浏览器本地，请求时会发送至你配置的服务商。
                     </p>
                 </div>
             </div>
@@ -388,7 +391,7 @@
 <!-- 特殊事件模态框 -->
         <div id="special-event-modal" class="modal">
             <div class="modal-content modal-content-wide">
-                <span class="close-modal" id="special-close">&times;</span>
+
                 <h2 id="special-title">特殊事件</h2>
                 <p id="special-subtitle" style="color:#888;"></p>
                 <div id="special-body"></div>
@@ -396,26 +399,10 @@
         </div>
     </div>
 
-    <script>
-    // 加载前先检查：首次访问自动跳 setup.html
-    (function() {
-        try {
-            if (!localStorage.getItem('ai_config') && !window.location.pathname.includes('setup.html')) {
-                // 用 sessionStorage 标记，避免循环
-                if (!sessionStorage.getItem('setup_checked')) {
-                    sessionStorage.setItem('setup_checked', '1');
-                    // 立即跳转，不渲染当前页
-                    document.documentElement.style.display = 'none';
-                    window.location.replace('setup.html?auto=1');
-                }
-            }
-        } catch (e) {}
-    })();
-</script>
-<script src="data.js?v=4"></script>
-    <script src="events.js?v=4"></script>
-    <script src="special.js?v=4"></script>
-    <script src="ai.js?v=4"></script>
-    <script src="game.js?v=4"></script>
+<script src="data.js?v=5"></script>
+    <script src="events.js?v=5"></script>
+    <script src="special.js?v=5"></script>
+    <script src="ai.js?v=5"></script>
+    <script src="game.js?v=5"></script>
 </body>
 </html>

@@ -118,7 +118,7 @@ const TIME_CFG = {
     startAge: 22,
     retireAge: 60,
     turnsPerYear: 4,
-    senPerTurn: 1,
+    senPerTurn: 3,
     promotionInterval: 4,   // 每 4 回合（1 年）检查一次晋升
     dataMagicInterval: 4,
     promotionWindowTurns: 2,
@@ -753,19 +753,3 @@ const LOCATIONS = [
 function getLocationByRank(rankId) {
     return LOCATIONS[Math.min(rankId, LOCATIONS.length - 1)];
 }
-
-// 暴露所有 const 到 window（让其他 script 文件能访问）
-(function() {
-    const keys = ['RANKS', 'BACKGROUNDS', 'TIME_CFG', 'HIDDEN_STATS', 'SECRET_RANK',
-        'DISCIPLINARY', 'MONEY', 'GUILT_REDUCTION', 'DISCIPLINE_COMMISSION', 'BRIBE_SYSTEM',
-        'CORE_NPCS', 'MAINTENANCE_EVENTS', 'CONTACT_TEMPLATES', 'BASELINE_NPCS', 'NPC_POOLS', 'SEASONS',
-        'LOCATIONS', 'DATA_MAGIC_OPTIONS', 'EVENTS', 'isEventAvailable', 'getRandomEvents',
-        'ENDING', 'ENDING_TEXTS', 'getLocationByRank'];
-    keys.forEach(function(k) {
-        try {
-            if (typeof window[k] === 'undefined' && typeof eval('typeof ' + k) !== 'undefined' && eval('typeof ' + k) !== 'undefined') {
-                window[k] = eval(k);
-            }
-        } catch (e) {}
-    });
-})();

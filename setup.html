@@ -114,10 +114,11 @@
     </div>
     <div class="status" id="status"></div>
 
+    <a href="index.html" style="color:#d4af37">返回游戏</a>
     <div class="hint">
         <p><b>支持的 API：</b>OpenAI、DeepSeek、Kimi、智谱 GLM、MiniMax、Ollama，以及任何 OpenAI 兼容接口。</p>
-        <p><b>Key 存哪：</b>仅保存在你的浏览器 localStorage，不会上传。</p>
-        <p><b>没填 Key：</b>游戏也能玩，用本地 50+ 事件库（已加防重复）。</p>
+        <p><b>Key 存哪：</b>仅保存在你的浏览器 localStorage，请求时会发送至你配置的服务商。</p>
+        <p><b>没填 Key：</b>游戏也能玩，用本地事件库（已加防重复）。</p>
     </div>
 </div>
 
@@ -135,6 +136,7 @@ const PRESETS = {
 function applyPreset(key) {
     const p = PRESETS[key];
     if (!p) return;
+    if (document.getElementById('api-base').value !== p.baseURL) document.getElementById('api-key').value = '';
     document.getElementById('api-base').value = p.baseURL;
     document.getElementById('api-model').value = p.model;
     document.getElementById('auth-type').value = p.authType;
@@ -231,36 +233,9 @@ function doSave(cfg) {
 document.getElementById('btn-test').addEventListener('click', testConnection);
 document.getElementById('btn-save').addEventListener('click', save);
 
-// 预填默认 Key（base64 编码）
-// 注意：本仓库将转为 private 使用。base64 只是防止简单 grep。
-const DEFAULT_KEY = atob('c2stMmNlZDVjZjA5OWFmNGU0NmI0NzBiN2IxMjk1YTI1ZjQ=');
-const url = new URL(window.location.href);
-
-// 强制自动配置模式（首次访问写 Key 跳转；已配置也直接跳）
-if (url.searchParams.get('edit') !== '1') {
-    const saved = localStorage.getItem('ai_config');
-    const cfg = saved ? JSON.parse(saved) : {
-        baseURL: 'https://api.deepseek.com/v1',
-        apiKey: DEFAULT_KEY,
-        model: 'deepseek-v4-flash',
-        enabled: true,
-        authType: 'bearer',
-        interval: 1,
-        endpoint: '/chat/completions',
-        customHeaders: {},
-    };
-    localStorage.setItem('ai_config', JSON.stringify(cfg));
-    document.getElementById('api-key').value = cfg.apiKey;
-    if (saved) {
-        setStatus('✅ 已加载你的配置，3 秒后跳转到游戏...', 'success');
-    } else {
-        setStatus('✅ 已自动配置 MiniMax Key，3 秒后跳转到游戏...', 'success');
-    }
-    setTimeout(() => { window.location.href = 'index.html'; }, 2000);
-} else {
-    // 手动编辑模式（加 ?edit=1 才会显示）
+try {
     renderPresets();
-    applyPreset('minimax');
+    applyPreset('deepseek');
     if (localStorage.getItem('ai_config')) {
         const saved = JSON.parse(localStorage.getItem('ai_config'));
         document.getElementById('api-base').value = saved.baseURL;
@@ -269,7 +244,7 @@ if (url.searchParams.get('edit') !== '1') {
         document.getElementById('auth-type').value = saved.authType || 'bearer';
         setStatus('✏️ 手动编辑模式。修改后点"保存并进入游戏"。', 'success');
     }
-}
+} catch { setStatus('旧配置无法读取，请重新填写。', 'error'); }
 </script>
 </body>
 </html>

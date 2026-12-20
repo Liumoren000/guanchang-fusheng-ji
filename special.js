@@ -106,6 +106,18 @@ const SpecialEvents = {
     },
 
 
+    async loadPassingBuckData(game) {
+        let complaints = this.generateComplaints(game);
+        if (AIProvider.isEnabled()) {
+            try {
+                complaints = (await AIProvider.generatePassingBuck(game.state)).complaints;
+            } catch (error) {
+                console.warn("投诉件生成失败，使用本地事件", error.message);
+            }
+        }
+        this.renderPassingBuck(game, complaints);
+    },
+
     renderPassingBuck(game, complaints) {
         const state = {
             game,
@@ -217,6 +229,7 @@ const SpecialEvents = {
                 '</div>';
             document.getElementById('buck-transferred').textContent = state.transferred;
             setTimeout(() => {
+                if (state.finished) return;
                 const idx = state.complaints.indexOf(state.current);
                 if (idx + 1 < state.complaints.length) {
                     state.current = state.complaints[idx + 1];
@@ -238,11 +251,13 @@ const SpecialEvents = {
                 '</div>';
             state.timer = Math.max(2, state.timer - 3);
             document.getElementById('buck-timer').textContent = state.timer;
-            setTimeout(() => this.renderBuckCurrent(state), 1500);
+            setTimeout(() => { if (!state.finished) this.renderBuckCurrent(state); }, 1500);
         }
     },
 
     endPassingBuck(state, reason) {
+        if (state.finished) return;
+        state.finished = true;
         clearInterval(state.interval);
         const game = state.game;
         let title, msg, effects = {};
@@ -323,7 +338,7 @@ const SpecialEvents = {
     },
 
     async loadRelatedDeptData(game) {
-        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
+        const useAI = AIProvider.isEnabled();
         let depts;
 
         if (useAI) {
@@ -481,7 +496,7 @@ const SpecialEvents = {
     },
 
     async loadMeetingQTEs(game) {
-        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
+        const useAI = AIProvider.isEnabled();
         let qteQueue;
 
         if (useAI) {
@@ -698,7 +713,7 @@ const SpecialEvents = {
 
     async loadDataMagicData(game) {
         let data;
-        const useAI = AIProvider.config.enabled && AIProvider.config.apiKey;
+        const useAI = AIProvider.isEnabled();
 
         if (useAI) {
             try {
