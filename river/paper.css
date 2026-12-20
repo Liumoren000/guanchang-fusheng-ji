@@ -852,3 +852,123 @@ progress {
   color: #795936;
   margin: 12px 0;
 }
+.menu .night-link:not(.red) {
+  background: #183942;
+  color: #fff2da;
+}
+.menu .night-link:hover:enabled {
+  background: #255260;
+  color: white;
+}
+.radio {
+  background:
+    linear-gradient(115deg, #112b37f5, #254453df),
+    url(../assets/linjiang.png) center/cover fixed;
+}
+.radio header {
+  background: #102832;
+  color: #fff1d8;
+}
+.radio header button {
+  color: inherit;
+  border: 0;
+}
+.radio header button:hover:enabled,
+.radio header svg {
+  color: #f4bf82;
+}
+.radio .land {
+  background:
+    linear-gradient(90deg, #122e39ec, #14313c61),
+    url(../assets/linjiang.png) 62% center/cover;
+  color: #fff1d8;
+}
+.radio .land h2 {
+  font: 700 25px var(--serif);
+}
+.radio .outline {
+  letter-spacing: 0;
+  padding: 9px 14px;
+}
+.radio .paper h2 {
+  font-size: 30px;
+}
+.radio .paper p {
+  margin: 12px 0;
+}
+.linecall {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  justify-items: start;
+  gap: 5px;
+  text-align: left;
+  margin: 14px 0;
+  width: 100%;
+  padding: 18px;
+  border: 1px solid #86745166;
+  background: #fffcf299;
+}
+.linecall small {
+  color: var(--red);
+  letter-spacing: 0.08em;
+}
+.linecall b {
+  font-size: 21px;
+}
+.linecall span {
+  font-weight: 400;
+  font-size: 15px;
+}
+.linecall svg {
+  grid-column: 2;
+  grid-row: 1/4;
+  align-self: center;
+}
+.linecall:hover:enabled {
+  background: #e2eada;
+}
+.motion {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+.motion b {
+  flex: 1;
+}
+.decisions .outline {
+  display: block;
+  text-align: left;
+  width: 100%;
+  margin: 10px 0;
+  padding: 15px;
+}
+.decisions small {
+  margin-right: 12px;
+}
+.decisions button:hover small {
+  color: inherit;
+}
+@media (max-width: 760px) {
+  .radio header .outline {
+    font-size: 13px;
+    padding: 6px;
+  }
+  .radio .land h2 {
+    font-size: 18px;
+  }
+  .radio .paper h2 {
+    font-size: 23px;
+  }
+  .motion {
+    font-size: 14px;
+    gap: 6px;
+  }
+  .radio .outline {
+    font-size: 14px;
+    padding: 9px;
+  }
+  .menu .night-link:not(.red) {
+    font-size: 14px;
+  }
+}

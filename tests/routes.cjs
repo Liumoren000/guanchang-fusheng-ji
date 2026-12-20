@@ -2,10 +2,10 @@ const fs = require("node:fs"),
   vm = require("node:vm"),
   assert = require("node:assert/strict");
 const game = vm.runInNewContext(
-  ["story", "engine", "field", "bulletin"]
+  ["story", "engine", "mandates", "field", "bulletin"]
     .map((name) => fs.readFileSync("river/" + name + ".js", "utf8"))
     .join("\n") +
-    "\n;({begin,settle,advance,visit,locked,cases,echoes,optionsFor,fieldScene,pendingField,available,fieldAction,signReport,margins})",
+    "\n;({begin,dealMandates,acceptJob,needsJob,settle,advance,visit,locked,cases,echoes,optionsFor,fieldScene,pendingField,available,fieldAction,signReport,margins})",
 );
 let seed = 42;
 function random(n) {
@@ -16,7 +16,9 @@ const paths = new Map(),
   seen = new Set();
 for (let t = 0; t < 10000; t++) {
   let s = game.begin("林川", random(3));
+  game.dealMandates(s);
   while (s.end === null) {
+    if (game.needsJob(s)) game.acceptJob(s, random(3));
     if (game.pendingField(s)) {
       const f = game.fieldScene(s),
         moves = [];

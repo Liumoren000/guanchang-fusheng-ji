@@ -59,6 +59,7 @@ function settle(s, pick) {
   if (!c || s.result || s.end !== null || locked(s, c)) return;
   const prev = s.stats;
   s.stats = prev.map((v, i) => (i === 3 ? v + c[4] : clamp(v + c[i + 1])));
+  if (s.jobs) assessJob(s, pick);
   const [m, p, r] = s.stats;
   const [minM, minP, maxR] = requirement(s);
   let review = "";
