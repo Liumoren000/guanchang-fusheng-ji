@@ -1,0 +1,737 @@
+@font-face {
+  font-family: ink;
+  src: url(../assets/ink.ttf);
+}
+:root {
+  --red: #a72c1c;
+  --dark: #28241f;
+  --line: #583c2438;
+  --sheet: #fff6e4;
+  --serif: "Noto Serif CJK SC", "Songti SC", SimSun, serif;
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  color: var(--dark);
+  background: #e8d5b6;
+  font: 16px/1.7 var(--serif);
+}
+button,
+input {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  border: 0;
+  background: none;
+  display: inline-flex;
+  justify-content: center;
+  align-items: center;
+  gap: 0.6em;
+  padding: 9px 12px;
+  font-weight: bold;
+  transition: transform 0.18s;
+}
+button:hover:enabled {
+  color: var(--red);
+}
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid #1b6876;
+  outline-offset: 3px;
+}
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.6;
+}
+svg {
+  width: 1.2em;
+  height: 1.2em;
+  flex: none;
+  stroke: currentColor;
+  stroke-width: 1.65;
+  fill: none;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+h1,
+h2,
+h3,
+p,
+blockquote {
+  margin: 0;
+}
+.cover,
+.final {
+  position: relative;
+  min-height: 100svh;
+  background:
+    linear-gradient(90deg, #ffedcd88, transparent 58%),
+    url(../assets/linjiang.png) 60% center/cover;
+}
+header,
+header > div,
+nav,
+.cap,
+.folio,
+footer,
+.actions {
+  display: flex;
+  align-items: center;
+}
+header,
+.cap,
+footer,
+.folio {
+  justify-content: space-between;
+}
+header {
+  padding: 26px 4vw;
+  font-size: 14px;
+  letter-spacing: 2px;
+}
+.brand {
+  gap: 13px;
+  font-weight: bold;
+}
+.brand b,
+.seal,
+h1 small {
+  color: #fff1d7;
+  background: var(--red);
+  font: 22px/1 ink;
+  letter-spacing: 0;
+  padding: 6px 7px;
+  border-radius: 3px;
+  box-shadow:
+    inset 0 0 0 2px var(--red),
+    inset 0 0 0 3px #ffedc9;
+}
+nav {
+  gap: 8px;
+}
+.cover nav {
+  background: #ffe9c7e8;
+  border: 1px solid #624b3438;
+  padding: 0 7px;
+  border-radius: 40px;
+}
+.cover nav button + button {
+  position: relative;
+}
+.cover nav button + button:before {
+  content: "";
+  position: absolute;
+  left: -4px;
+  height: 14px;
+  border-left: 1px solid var(--line);
+}
+.hero {
+  margin-left: 9vw;
+  padding-top: max(5vh, 22svh - 90px);
+  padding-bottom: 130px;
+  width: max-content;
+}
+.kicker,
+.decide {
+  display: flex;
+  align-items: center;
+  gap: 15px;
+  color: #912b1c;
+  font-size: clamp(14px, 1.2vw, 20px);
+  letter-spacing: 0.34em;
+  font-weight: 700;
+}
+.kicker:before,
+.decide:after {
+  content: "";
+  display: block;
+  width: 52px;
+  height: 1px;
+  background: currentColor;
+}
+h1 {
+  font: clamp(72px, 8.65vw, 164px)/1.2 ink;
+  color: #231f1b;
+  display: flex;
+  align-items: center;
+  letter-spacing: -0.055em;
+  margin: 18px 0 8px -0.04em;
+  transform: rotate(-2deg);
+}
+h1 small {
+  writing-mode: vertical-rl;
+  font-size: 0.19em;
+  letter-spacing: 0.03em;
+  margin-left: 0.65em;
+  padding: 0.36em 0.23em;
+  transform: rotate(4deg);
+}
+.hero p {
+  font-size: clamp(18px, 1.7vw, 28px);
+  letter-spacing: 0.32em;
+  font-weight: bold;
+  margin: 20px 0 6vh;
+}
+.menu {
+  display: flex;
+  align-items: start;
+  flex-direction: column;
+  gap: 14px;
+  width: 238px;
+}
+.menu button,
+.red,
+.outline {
+  border-radius: 3px;
+  letter-spacing: 0.14em;
+}
+.menu button {
+  width: 100%;
+  padding: 12px 23px;
+  font-size: 18px;
+  justify-content: flex-start;
+}
+.red,
+.outline {
+  padding: 11px 22px;
+}
+.red,
+.menu .red {
+  background: var(--red);
+  color: #fff6e4;
+  box-shadow:
+    inset 0 0 0 4px var(--red),
+    inset 0 0 0 5px #f8d8a96b,
+    0 5px 16px #47271525;
+}
+.red:hover:enabled,
+.choice:hover:enabled,
+.outline:hover:enabled {
+  background: #8b2417;
+  color: white;
+  transform: translateY(-2px);
+}
+.menu .red svg:last-child,
+.menu small {
+  margin-left: auto;
+}
+.menu button:not(.red) {
+  background: #fff0d4d9;
+  border: 1px solid #47372566;
+}
+.menu small {
+  font: 14px Georgia;
+  letter-spacing: 1px;
+}
+footer {
+  position: absolute;
+  bottom: 0;
+  width: 100%;
+  padding: 48px 4vw 24px;
+  font-size: 13px;
+  letter-spacing: 3px;
+  color: #fff4de;
+  background: linear-gradient(transparent, #221f19b0);
+}
+dialog,
+.paper,
+aside {
+  background:
+    linear-gradient(110deg, #fff8eaf5, #faefdcef),
+    url(../assets/linjiang.png) left top/3200px;
+  border: 1px solid var(--line);
+  box-shadow:
+    0 14px 38px #39271624,
+    0 2px 3px #35210c24;
+}
+dialog {
+  color: inherit;
+  width: min(520px, 92vw);
+  max-height: 85svh;
+  padding: 25px 32px 32px;
+  border-radius: 5px;
+}
+dialog::backdrop {
+  background: #211c15a3;
+  backdrop-filter: blur(4px);
+}
+.cap {
+  padding-bottom: 14px;
+  border-bottom: 3px double var(--red);
+  margin-bottom: 20px;
+  color: var(--red);
+}
+.cap button span {
+  position: absolute;
+  clip-path: inset(100%);
+}
+dialog h2 {
+  font-size: 22px;
+}
+dialog p,
+.final p {
+  margin: 12px 0 18px;
+}
+dialog h3 {
+  font-size: 17px;
+}
+input[name="person"] {
+  display: block;
+  width: 100%;
+  padding: 7px;
+  background: transparent;
+  border: 0;
+  border-bottom: 1px solid #765f45;
+  font-size: 22px;
+}
+.origin {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 10px;
+  margin: 8px 0;
+  border: 1px solid var(--line);
+  cursor: pointer;
+}
+.origin:has(:checked) {
+  background: #ab381311;
+  border-color: var(--red);
+}
+input {
+  accent-color: var(--red);
+}
+.origin small,
+.choice svg {
+  margin-left: auto;
+}
+form .red {
+  width: 100%;
+}
+article {
+  border-bottom: 1px dashed var(--line);
+  padding: 16px 0;
+}
+article:last-child {
+  border: 0;
+}
+.seal {
+  display: inline-block;
+  margin-right: 12px;
+}
+.warning,
+.bad,
+.stamp,
+.folio,
+.paper strong {
+  color: var(--red);
+}
+.good {
+  color: #286251;
+}
+#status:not(:empty) {
+  position: fixed;
+  bottom: 0;
+  width: 100%;
+  text-align: center;
+  background: #852d22;
+  color: white;
+}
+.desk {
+  min-height: 100svh;
+  background:
+    linear-gradient(#f8eedacc, #e7dbc5ee),
+    url(../assets/linjiang.png) center/cover fixed;
+  padding-bottom: 24px;
+}
+.desk header {
+  background: #fcf1daaa;
+  padding: 12px 5vw;
+  border-bottom: 1px solid var(--line);
+}
+.logo {
+  font: 28px ink;
+  gap: 12px;
+}
+.logo svg {
+  width: 20px;
+  color: var(--red);
+}
+.spread {
+  display: grid;
+  grid-template-columns: 300px 1fr;
+  gap: 30px;
+  max-width: 1130px;
+  margin: 4vh auto 18px;
+  padding: 0 24px;
+  align-items: start;
+}
+aside,
+.paper {
+  border-radius: 4px;
+  overflow: hidden;
+}
+.land {
+  background:
+    linear-gradient(90deg, #fff0d0b3, transparent),
+    url(../assets/linjiang.png) 68% center/cover;
+  padding: 24px 22px 52px;
+}
+.land small {
+  font-weight: bold;
+  letter-spacing: 0.3em;
+}
+.land h2 {
+  font: 38px ink;
+  margin-top: 6px;
+}
+.profile {
+  padding: 20px 24px 26px;
+}
+.profile h3 {
+  margin-bottom: 16px;
+  font-size: 21px;
+}
+.profile small {
+  font-size: 15px;
+  color: #705f4f;
+}
+.meter {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  font-size: 14px;
+  margin: 10px 0;
+}
+.meter div {
+  flex: 1;
+  height: 6px;
+  background: #e2d8c6;
+}
+.meter span {
+  background: #426459;
+  height: 100%;
+  display: block;
+}
+.meter:nth-child(3) span {
+  background: #405269;
+}
+.meter:nth-child(4) span {
+  background: var(--red);
+}
+.meter:nth-child(5) span {
+  background: #a67a3e;
+}
+.meter b {
+  width: 28px;
+  text-align: right;
+  font: 18px Georgia;
+}
+.target {
+  font-size: 13px;
+  margin: 18px 0;
+  padding-top: 14px;
+  line-height: 2;
+  border-top: 1px solid var(--line);
+}
+.outline {
+  border: 1px solid var(--red);
+  color: var(--red);
+  font-size: 15px;
+}
+aside button {
+  width: 100%;
+}
+.paper {
+  padding: 32px clamp(25px, 4vw, 62px) 40px;
+}
+.folio {
+  border-bottom: 3px double;
+  letter-spacing: 0.12em;
+  font-size: 14px;
+  font-weight: bold;
+  padding-bottom: 10px;
+}
+.paper h2 {
+  font-size: clamp(28px, 2.8vw, 42px);
+  margin: 16px 0 8px;
+  letter-spacing: 0.05em;
+}
+.paper p,
+blockquote {
+  font-size: 17px;
+  line-height: 1.95;
+}
+blockquote {
+  margin: 18px 0;
+  padding: 10px 16px;
+  border-left: 3px solid #a58250;
+  background: #b7894914;
+}
+blockquote small {
+  display: inline-block;
+  color: #745d46;
+}
+.decide {
+  font-size: 14px;
+  margin-bottom: 10px;
+}
+.decide:after {
+  flex: 1;
+  background: var(--line);
+}
+.choice {
+  width: 100%;
+  border: 1px solid #9c80624d;
+  background: #fffaf09e;
+  padding: 11px 18px;
+  margin: 5px 0;
+  gap: 16px;
+  text-align: left;
+  border-radius: 3px;
+}
+.choice i {
+  font: 21px var(--serif);
+  color: var(--red);
+  border-right: 1px solid var(--line);
+  padding-right: 16px;
+}
+.choice small,
+article small,
+.receipt small {
+  margin-right: 14px;
+  font:
+    13px/1.7 "Noto Sans CJK SC",
+    sans-serif;
+  display: inline-block;
+}
+.choice:hover:enabled :is(i, small) {
+  color: #ffedce;
+}
+.foot {
+  text-align: center;
+  color: #5f5142;
+  letter-spacing: 0.14em;
+  font-size: 14px;
+}
+.echo {
+  font-size: 14px;
+  color: #775028;
+  margin-bottom: 10px;
+}
+.receipt {
+  padding: 18px 0;
+  border-top: 1px dashed var(--line);
+  margin-bottom: 14px;
+}
+.receipt p {
+  margin: 10px 0;
+}
+.stamp {
+  float: right;
+  font: 32px ink;
+  transform: rotate(-12deg);
+  border: 3px double;
+  padding: 5px;
+}
+.final {
+  display: grid;
+  align-items: center;
+  padding: 5vw 8vw;
+}
+.final .paper {
+  max-width: 610px;
+}
+.actions {
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 24px;
+}
+@media (max-aspect-ratio: 6/5) {
+  .cover {
+    background-position: 64% center;
+  }
+  .hero {
+    margin-left: 6vw;
+  }
+  h1 {
+    font-size: 9.5vw;
+  }
+  .spread {
+    grid-template-columns: 240px 1fr;
+    gap: 16px;
+  }
+  .profile {
+    padding: 16px;
+  }
+}
+@media (max-width: 760px) {
+  header {
+    padding: 16px 5vw;
+    font-size: 12px;
+  }
+  header button {
+    padding: 8px;
+  }
+  nav {
+    gap: 1px;
+  }
+  .brand {
+    gap: 7px;
+    letter-spacing: 1px;
+  }
+  .brand b {
+    font-size: 18px;
+  }
+  .cover {
+    background:
+      linear-gradient(#ffe4bd88, transparent 55%),
+      url(../assets/linjiang.png) 70% bottom/auto 73% no-repeat,
+      #f8d9ac;
+  }
+  .cover:before {
+    content: "";
+    position: absolute;
+    inset: 0 0 65%;
+    background: linear-gradient(#fbdab2 85%, transparent);
+    pointer-events: none;
+  }
+  .cover header,
+  .hero {
+    position: relative;
+  }
+  .hero {
+    padding: 6vh 0 80px;
+    margin-left: 7vw;
+  }
+  h1 {
+    font-size: 15.4vw;
+    margin: 14px 0;
+  }
+  .hero p {
+    font-size: 17px;
+    letter-spacing: 0.14em;
+    margin: 12px 0 5vh;
+  }
+  .menu {
+    width: 176px;
+    gap: 10px;
+  }
+  .menu button {
+    font-size: 15px;
+    padding: 12px;
+    letter-spacing: 0.06em;
+  }
+  footer {
+    font-size: 11px;
+    letter-spacing: 1px;
+  }
+  .logo {
+    font-size: 21px;
+    gap: 6px;
+  }
+  .desk header {
+    padding: 9px;
+  }
+  .desk nav span {
+    position: absolute;
+    clip-path: inset(100%);
+  }
+  .spread {
+    display: block;
+    margin: 12px auto;
+    padding: 0 10px;
+  }
+  .land {
+    padding: 12px 14px;
+    background-position: 50% 56%;
+  }
+  .land h2 {
+    display: inline;
+    font-size: 23px;
+    margin-left: 10px;
+  }
+  .profile {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px 15px;
+    padding: 12px 15px;
+  }
+  .profile h3 {
+    grid-column: 1/-1;
+    font-size: 16px;
+    margin: 0;
+  }
+  .meter {
+    margin: 0;
+    gap: 7px;
+    font-size: 13px;
+  }
+  .meter b {
+    font-size: 15px;
+  }
+  .target {
+    margin: 0;
+    padding: 0;
+    border: 0;
+    font-size: 11px;
+    line-height: 1.6;
+  }
+  .profile button {
+    padding: 4px;
+    font-size: 13px;
+    letter-spacing: 0;
+  }
+  .paper {
+    margin-top: 12px;
+    padding: 18px;
+  }
+  .folio {
+    font-size: 12px;
+  }
+  .paper p,
+  blockquote {
+    font-size: 15px;
+  }
+  .choice {
+    padding: 10px;
+    gap: 10px;
+    font-size: 15px;
+  }
+  .choice i {
+    padding-right: 10px;
+  }
+  .choice small {
+    font-size: 12px;
+    margin-right: 9px;
+  }
+  .foot {
+    font-size: 12px;
+  }
+  .final {
+    padding: 16px;
+  }
+  dialog {
+    padding: 20px;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .paper,
+  dialog[open],
+  .hero {
+    animation: open 0.34s ease-out;
+  }
+  @keyframes open {
+    from {
+      opacity: 0;
+      translate: 0 6px;
+    }
+    to {
+      opacity: 1;
+      translate: 0 0;
+    }
+  }
+}
