@@ -102,6 +102,7 @@ function advance(s) {
     s.stats[3] = 6 + Math.min(2, s.stats[3]);
   }
   applyEcho(s);
+  audit(s);
 }
 
 function optionsFor(s, t = s.turn) {

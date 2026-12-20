@@ -22,6 +22,12 @@ with sync_playwright() as pw:
         click('new')
         page.click('form button')
         shot('desk')
+        click('field0')
+        page.reload()
+        click('resume')
+        assert page.locator('.selected').count()==1
+        click('field1')
+        click('confirm')
         click('people')
         click('visit0')
         click('pick0')
@@ -29,10 +35,29 @@ with sync_playwright() as pw:
         click('resume')
         assert page.locator('.receipt').count()
         click('next')
-        for i in range(23):
+        plans={4:[0,2],9:[1,3],12:[2,4],17:[1,2,0],20:[0,1,2]}
+        for i in range(1,24):
+            if i in plans:
+                shot('field'+str(i))
+                click('field'+str(plans[i][0]))
+                click('undo')
+                for step in plans[i]:click('field'+str(step))
+                click('confirm')
+                assert page.locator('.brief').count()
             page.locator('.choice:enabled').first.click()
+            if i%4==3:
+                if i==3:
+                    page.reload()
+                    click('resume')
+                    shot('report')
+                    click('revise')
+                    page.locator('.choice:enabled').first.click()
+                click('report1' if i==3 else 'report2')
+            if i==5:assert '荣誉复查' in page.inner_text('body')
+            assert '综合办内参' in page.inner_text('body')
             click('next')
         shot('final')
+        assert '十三号的来信' in page.inner_text('body')
         click('log')
         assert page.locator('article').count()==24
         click('close')

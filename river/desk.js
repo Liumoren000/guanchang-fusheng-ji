@@ -62,11 +62,11 @@ function tone() {
 }
 function home() {
   app.innerHTML =
-    '<section class="cover"><header><div class="brand"><b>临江</b> 叙事模拟游戏</div>' +
+    '<section class="cover"><header><div class="brand"><b>临江</b> 官场黑色幽默</div>' +
     controls() +
     "</header>" +
     '<div class="hero"><div class="kicker">一九九四 · 临江县</div><h1>官场浮生记<small>临江六年</small></h1>' +
-    '<p>一纸批示，几家浮沉。</p><div class="menu">' +
+    '<p>水涨半尺，喜报三页。</p><div class="menu">' +
     btn(
       state ? "resume" : "new",
       icon("pen") +
@@ -108,7 +108,7 @@ function newGame() {
             "</small></label>",
         )
         .join("") +
-      "<p>你被借调到临江县综合办。六年，二十四季，桌上的每一份文件都要你签字。</p>" +
+      "<p>你被借调到临江县综合办。主任交代，群众的事要办，办过的事要写，写过的事最好也办过。</p>" +
       (state ? '<p class="warning">确认报到将替换当前进度，已收录的结局保留。</p>' : "") +
       '<button class="red">签字报到 ' +
       icon("arrow") +
@@ -155,10 +155,13 @@ function ledger() {
           " · " +
           choice[0] +
           "</h3>" +
+          fieldReport(state, l.turn) +
+          reportResult(state, l.turn) +
           effects(l.delta) +
           "<p>" +
           choice[5] +
           "</p>" +
+          officeLine(l.turn, l.pick) +
           (l.notice ? "<p>" + l.notice + "</p>" : "") +
           "<strong>" +
           l.review +
@@ -239,6 +242,8 @@ function story() {
       "</p><strong>" +
       r.review +
       "</strong></section>" +
+      reportResult(s, s.turn) +
+      officeLine(s.turn, r.pick) +
       btn(
         "next",
         (s.end !== null ? "查阅结局" : s.turn % 4 === 3 ? "翻开下一章" : "进入下一季") + icon("arrow"),
@@ -280,27 +285,36 @@ function story() {
     "　风险 ≤ " +
     risk +
     "</div>" +
-    (!r ? btn("people", "走访故交　" + (2 - s.visits.length) + " / 2 " + icon("arrow"), "outline") : "") +
+    (!r && s.draft == null && !pendingField(s)
+      ? btn("people", "走访故交　" + (2 - s.visits.length) + " / 2 " + icon("arrow"), "outline")
+      : "") +
     "</div></aside>" +
-    '<section class="paper"><div class="folio">' +
-    dateOf(s.turn) +
-    "　／　" +
-    c[1] +
-    "<span>第 " +
-    String(s.turn + 1).padStart(2, "0") +
-    " 件</span></div>" +
-    "<h2>" +
-    c[0] +
-    "</h2>" +
-    (s.notice ? '<div class="echo">' + s.notice + "</div>" : "") +
-    "<p>" +
-    c[2] +
-    "</p><blockquote>“" +
-    c[4] +
-    "” <small>—— " +
-    c[3] +
-    "</small></blockquote>" +
-    (r ? receipt : '<div class="decide">请批示</div>' + choices) +
+    '<section class="paper">' +
+    (s.draft != null
+      ? reportPage(s)
+      : pendingField(s)
+        ? fieldPage(s)
+        : '<div class="folio">' +
+          dateOf(s.turn) +
+          "　／　" +
+          c[1] +
+          "<span>第 " +
+          String(s.turn + 1).padStart(2, "0") +
+          " 件</span></div>" +
+          "<h2>" +
+          c[0] +
+          "</h2>" +
+          fieldReport(s, s.turn) +
+          afterword(s) +
+          (s.notice ? '<div class="echo">' + s.notice + "</div>" : "") +
+          "<p>" +
+          c[2] +
+          "</p><blockquote>“" +
+          c[4] +
+          "” <small>—— " +
+          c[3] +
+          "</small></blockquote>" +
+          (r ? receipt : '<div class="decide">请批示</div>' + choices)) +
     '</section></div><div class="foot">' +
     ch[2] +
     "</div></section>"
@@ -327,6 +341,8 @@ function finale() {
     " · 经办 " +
     s.log.length +
     " 件</h3>" +
+    retirement(s) +
+    familyEnding(s) +
     recap +
     '<div class="actions">' +
     btn("home", "返回首页", "red") +
@@ -354,6 +370,12 @@ document.addEventListener("click", (e) => {
     el.closest("nav").outerHTML = controls();
   }
   tone();
+  if (a.startsWith("field") || a === "confirm" || a === "undo") {
+    fieldAction(state, a.startsWith("field") ? i : a);
+    paint();
+    if (pendingField(state)) document.querySelector(".capacity").scrollIntoView({ block: "center" });
+    return;
+  }
   if (a === "close") panel.close();
   if (a === "home") home();
   if (a === "new") newGame();
@@ -366,7 +388,16 @@ document.addEventListener("click", (e) => {
     paint();
   }
   if (a.startsWith("pick")) {
-    settle(state, i);
+    if (state.turn % 4 === 3) state.draft = i;
+    else settle(state, i);
+    paint();
+  }
+  if (a === "revise") {
+    delete state.draft;
+    paint();
+  }
+  if (a.startsWith("report")) {
+    signReport(state, i);
     paint();
   }
   if (a === "next") {
@@ -376,7 +407,7 @@ document.addEventListener("click", (e) => {
   if (a === "help")
     modal(
       "履职须知",
-      "<h3>六年，二十四份批示</h3><p>每季选择一份批示，回执显示实际变化。旧事可能在几年后重现，履职档案保留每次选择。</p><h3>预算与人情</h3><p>每年拨款 6 点，最多结转 2 点。每年可走访两位故交，累计来往两次能解锁特别方案。走访也会增加风险。</p><h3>考核与结局</h3><p>每年冬季按当前职位考核，三项全部达标晋升一级。风险达到 80 或民意归零，批示结算时提前离任。正常任满后，职位、风险、民意和故交关系决定结局。</p><p>进度自动保存在当前浏览器。新局覆盖上一次进度，结局图鉴永久保留至清除浏览器数据。</p>",
+      "<h3>十三号的故事</h3><p>每章有一次现场行动。调查地点、谈判、核对单据、修路、听证和调度的结果会影响后续人物与资源。走访现场不可撤回，其他安排确认前可以调整。</p><h3>六年，二十四份批示</h3><p>每季选择一份批示，回执显示实际变化。旧事可能在几年后重现，履职档案保留每次选择。</p><h3>预算与人情</h3><p>每年拨款 6 点，最多结转 2 点。每年可走访两位故交，累计来往两次能解锁特别方案。走访也会增加风险。</p><h3>考核与结局</h3><p>每年冬季先拟批示，再和马主任写年报。报喜能换实绩，次年复查会追责。材料和批示一并计入考核，三项全部达标晋升一级。风险达到 80 或民意归零，批示结算时提前离任。正常任满后，职位、风险、民意和故交关系决定结局。</p><p>进度自动保存在当前浏览器。新局覆盖上一次进度，结局图鉴永久保留至清除浏览器数据。</p>",
     );
   if (a === "gallery")
     modal(
